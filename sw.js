@@ -1,7 +1,7 @@
 // Smart Books — Service Worker
 // Version: bump this string any time you deploy a new index.html
 // so users get the latest version automatically
-const CACHE_NAME = 'smartbooks-v3';
+const CACHE_NAME = 'smartbooks-v4';
 
 // Files to cache for offline use
 const CORE_FILES = [
@@ -52,6 +52,23 @@ self.addEventListener('fetch', event => {
 
   // Only handle GET requests
   if (event.request.method !== 'GET') return;
+
+  // Opening the app (page navigations): try the network first so a new version shows up
+  // straight away when online; fall back to the saved copy when offline.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then(c => c || caches.match('./index.html')))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request)
