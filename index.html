@@ -331,6 +331,39 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:var(--bg)}
 .rpt-print-header{display:none}
 .no-print{display:none}
 </style>
+<style id="sbx-css">
+/* Smart Books v6 add-ons */
+.sbx-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.sbx-kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:13px 15px;box-shadow:var(--sh)}
+.sbx-kpi .l{font-size:12px;color:var(--text2);font-weight:600}
+.sbx-kpi .v{font-family:var(--fd);font-size:21px;color:var(--green);margin-top:3px;line-height:1.25;overflow-wrap:anywhere}
+.sbx-kpi.warn .v{color:var(--gold)}.sbx-kpi.bad .v{color:var(--red)}
+.sbx-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.sbx-chip{padding:6px 13px;border:1.5px solid var(--border);border-radius:99px;background:#fff;font-size:12px;cursor:pointer;font-family:var(--fb);color:var(--text)}
+.sbx-chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+.sbx-line{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.sbx-line:last-child{border-bottom:none}
+.sbx-line input[type=number],.sbx-denoms input,#mBody .fg input[type=checkbox]+*{font-family:var(--fb)}
+.sbx-line input[type=number],.sbx-denoms input{padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--r);font-size:13px;outline:none;background:#fff;width:100%}
+.sbx-line input[type=number]{width:84px}
+.sbx-denoms{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.sbx-demo-bar{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;justify-content:center;padding:8px 12px;background:var(--gold);color:#fff;font-size:12px}
+.sbx-demo-bar a{color:#fff;font-weight:700;text-decoration:underline}
+.sbx-demo-bar button{margin-left:6px;padding:3px 10px;border:1px solid rgba(255,255,255,.7);border-radius:99px;background:transparent;color:#fff;font-size:12px;cursor:pointer;font-family:var(--fb)}
+.sbx-demo-bar button.on{background:#fff;color:var(--gold);font-weight:700}
+body.sbx-demo{padding-bottom:48px}
+.sbx-demo-pill{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:800;background:var(--gold);color:#fff;padding:9px 18px;border-radius:99px;font-size:13px;font-weight:600;text-decoration:none;box-shadow:var(--sh2);white-space:nowrap}
+@media(max-width:480px){.sbx-kpi .v{font-size:18px}.sbx-demo-bar{font-size:11px;gap:6px 10px}}
+/* Mobile fix: let the page area shrink to the screen instead of widening to its widest table/filter */
+.main-content{min-width:0;max-width:100%}
+.main-content .card,.main-content .g2>*{min-width:0;max-width:100%}
+.filter-bar>*{min-width:0;max-width:100%}
+.filter-bar select{max-width:100%}
+.tw{max-width:100%;-webkit-overflow-scrolling:touch}
+.modal-box{max-width:min(480px,100%)}
+@media(max-width:600px){.main-content{padding:16px 12px}.filter-bar .si{flex:1 1 100%}}
+
+</style>
 </head>
 <body>
 
@@ -1153,13 +1186,18 @@ const App = {
     [
       {id:'dashboard',ic:'📊',lbl:'Dashboard',show:u.role==='owner'},
       {id:'sales',ic:'🛒',lbl:'Sales',show:true},
+      {id:'customers',ic:'👤',lbl:'Customers',show:u.role==='owner'||u.role==='manager'},
       {id:'stock',ic:'📦',lbl:'Stock',show:true},
+      {id:'till',ic:'🏧',lbl:'Till Close',show:true},
       {id:'reports',ic:'📈',lbl:'Reports',show:u.role==='owner'||u.role==='manager'},
       {id:'team',ic:'👥',lbl:'Team',show:u.role==='owner'},
       {id:'suppliers',ic:'🚚',lbl:'Suppliers',show:u.role==='owner'},
+      {id:'payables',ic:'🧾',lbl:'Payables',show:u.role==='owner'},
       {id:'payroll',ic:'💼',lbl:'Payroll',show:u.role==='owner'},
       {id:'finances',ic:'🏦',lbl:'Finances',show:u.role==='owner'},
+      {id:'tax',ic:'🗓',lbl:'Tax Calendar',show:u.role==='owner'||u.role==='manager'},
       {id:'ai',ic:'🤖',lbl:'AI Accountant',show:u.role==='owner'},
+      {id:'audit',ic:'🔍',lbl:'Audit Log',show:u.role==='owner'},
       {id:'settings',ic:'⚙',lbl:'Settings',show:u.role==='owner'},
     ].forEach(p => {
       if (!p.show) return;
@@ -1174,9 +1212,9 @@ const App = {
     this.currentPage = pg;
     document.querySelectorAll('.ni').forEach(e=>e.classList.remove('active'));
     const b=document.getElementById('nav_'+pg); if(b) b.classList.add('active');
-    document.getElementById('tbTitle').textContent={dashboard:'Dashboard',sales:'Sales',stock:'Stock',reports:'Reports',team:'Team',suppliers:'Suppliers',payroll:'Payroll',finances:'Finances',ai:'AI Accountant',settings:'Settings'}[pg]||pg;
+    document.getElementById('tbTitle').textContent={dashboard:'Dashboard',sales:'Sales',stock:'Stock',reports:'Reports',team:'Team',suppliers:'Suppliers',payroll:'Payroll',finances:'Finances',ai:'AI Accountant',settings:'Settings',customers:'Customers',till:'Till Close',payables:'Payables',tax:'Tax Calendar',audit:'Audit Log'}[pg]||pg;
     document.getElementById('mc').innerHTML='';
-    ({dashboard:P.dashboard,sales:P.sales,stock:P.stock,reports:P.reports,team:P.team,suppliers:P.suppliers,payroll:P.payroll,finances:P.finances,ai:P.ai,settings:P.settings}[pg]||P.dashboard)();
+    ({dashboard:P.dashboard,sales:P.sales,stock:P.stock,reports:P.reports,team:P.team,suppliers:P.suppliers,payroll:P.payroll,finances:P.finances,ai:P.ai,settings:P.settings,customers:P.customers,till:P.till,payables:P.payables,tax:P.tax,audit:P.audit}[pg]||P.dashboard)();
     if(window.innerWidth<=768) document.getElementById('sidebar').classList.remove('open');
   },
 
@@ -2094,7 +2132,8 @@ async rRender(){
       const rstocks=restocks.filter(r=>filterDate(r.created_at));
       const pays=payrolls.filter(r=>filterDate(r.created_at));
       const revenue=sales.reduce((s,x)=>s+Number(x.total||0),0);
-      const cogs=rstocks.reduce((s,x)=>s+Number(x.total_cost||0),0);
+      const __costed=sales.length>0&&sales.every(x=>x.unit_cost!=null);
+      const cogs=__costed?sales.reduce((s,x)=>s+Number(x.quantity||0)*Number(x.unit_cost||0),0):rstocks.reduce((s,x)=>s+Number(x.total_cost||0),0);
       const grossProfit=revenue-cogs;
       const totalPayroll=pays.reduce((s,x)=>s+Number(x.net_salary||0),0);
       // Load extra expenses and income from transactions table
@@ -2114,16 +2153,13 @@ async rRender(){
             ${P.rptSummaryRow('Sales Revenue',App.fmt(revenue))}
             ${P.rptSummaryRow('Total Income',App.fmt(revenue),true,'#15803d')}
             <div style="margin-top:16px;font-size:13px;font-weight:700;color:#1b4332;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #1b4332">COST OF GOODS SOLD</div>
-            ${P.rptSummaryRow('Stock Purchases / Restocks',App.fmt(cogs))}
+            ${P.rptSummaryRow(__costed?'Cost of items sold':'Stock Purchases / Restocks',App.fmt(cogs))}
             ${P.rptSummaryRow('Total COGS',App.fmt(cogs),true,'#b91c1c')}
             <div style="height:1px;background:#eee;margin:12px 0"></div>
             ${P.rptSummaryRow('GROSS PROFIT',App.fmt(grossProfit),true,grossProfit>=0?'#15803d':'#b91c1c')}
           </div>
           <div class="card">
             <div style="font-size:13px;font-weight:700;color:#1b4332;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #1b4332">OPERATING EXPENSES</div>
-            ${P.rptSummaryRow('Payroll (Net Salaries)',App.fmt(totalPayroll))}
-            ${P.rptSummaryRow('Total Expenses',App.fmt(totalPayroll),true,'#b91c1c')}
-            <div style="height:1px;background:#eee;margin:12px 0"></div>
             ${P.rptSummaryRow('Payroll (Net Salaries)',App.fmt(totalPayroll))}
             ${Object.entries(expByCategory).map(([c,v])=>P.rptSummaryRow(c,App.fmt(v))).join('')}
             ${P.rptSummaryRow('Total Operating Expenses',App.fmt(totalPayroll+otherExpenses),true,'#b91c1c')}
@@ -2154,8 +2190,9 @@ async rRender(){
       const sales=allSales.filter(s=>filterDate(s.created_at));
       const rstocks=restocks.filter(r=>filterDate(r.created_at));
       const pays=payrolls.filter(p=>filterDate(p.created_at));
-      const cashIn=sales.reduce((s,x)=>s+Number(x.total||0),0);
-      const cashOutStock=rstocks.reduce((s,x)=>s+Number(x.total_cost||0),0);
+      const __adj=await SBX.cfAdjust(filterDate,sales,rstocks);
+      const cashIn=__adj.cashIn;
+      const cashOutStock=__adj.cashOutStock;
       const cashOutPayroll=pays.reduce((s,x)=>s+Number(x.net_salary||0),0);
       const txns2=await SB.select('transactions','','created_at.desc').catch(()=>[]);
       const ftxns=txns2.filter(t=>filterDate(t.created_at));
@@ -2171,13 +2208,13 @@ async rRender(){
         <div class="g2">
           <div class="card">
             <div style="font-size:13px;font-weight:700;color:#1b4332;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #15803d">CASH INFLOWS</div>
-            ${P.rptSummaryRow('Sales Revenue',App.fmt(cashIn))}
+            ${P.rptSummaryRow('Sales received + customer payments',App.fmt(cashIn))}
             ${otherInc>0?P.rptSummaryRow('Other Income (Loans, Investments etc.)',App.fmt(otherInc),false,'#15803d'):''}
             ${P.rptSummaryRow('Total Cash In',App.fmt(totalIn),true,'#15803d')}
           </div>
           <div class="card">
             <div style="font-size:13px;font-weight:700;color:#b91c1c;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #b91c1c">CASH OUTFLOWS</div>
-            ${P.rptSummaryRow('Stock Purchases',App.fmt(cashOutStock))}
+            ${P.rptSummaryRow('Stock paid for + supplier payments',App.fmt(cashOutStock))}
             ${P.rptSummaryRow('Payroll (paid only)',App.fmt(cashOutPayroll))}
             ${otherExp>0?P.rptSummaryRow('Other Expenses (Rent, Utilities etc.)',App.fmt(otherExp),false,'#b91c1c'):''}
             ${P.rptSummaryRow('Total Cash Out',App.fmt(totalOut),true,'#b91c1c')}
@@ -2211,9 +2248,14 @@ async rRender(){
       const sales=allSales.filter(s=>filterDate(s.created_at));
       const rstocks=restocks.filter(r=>filterDate(r.created_at));
       // Merge and sort all transactions
+      await SBX.probe();
+      const __cp=SBX.has.credit_payments?(await SB.select('credit_payments','','created_at.asc').catch(()=>[])).filter(x=>filterDate(x.created_at)):[];
+      const __sp=SBX.has.supplier_payments?(await SB.select('supplier_payments','','created_at.asc').catch(()=>[])).filter(x=>filterDate(x.created_at)):[];
       const entries=[
-        ...sales.map(s=>({date:s.created_at,desc:`Sale — ${s.product_name} ×${s.quantity}`,ref:s.invoice_number||s.id.slice(-6),debit:Number(s.total||0),credit:0,type:'sale',by:s.sold_by})),
-        ...rstocks.map(r=>({date:r.created_at,desc:`Purchase — ${r.product_name} ×${r.quantity}`,ref:r.id.slice(-6),debit:0,credit:Number(r.total_cost||0),type:'restock',by:r.recorded_by}))
+        ...__cp.map(c=>({date:c.created_at,desc:`Customer payment — ${c.customer_name}`,ref:String(c.id).slice(-6),debit:Number(c.amount||0),credit:0,type:'payment',by:c.received_by})),
+        ...__sp.map(c=>({date:c.created_at,desc:`Supplier payment — ${c.supplier}`,ref:String(c.id).slice(-6),debit:0,credit:Number(c.amount||0),type:'supplier',by:c.paid_by})),
+        ...sales.filter(s=>s.payment_method!=='Credit').map(s=>({date:s.created_at,desc:`Sale — ${s.product_name} ×${s.quantity}`,ref:s.invoice_number||s.id.slice(-6),debit:Number(s.total||0),credit:0,type:'sale',by:s.sold_by})),
+        ...rstocks.filter(r=>!r.on_credit).map(r=>({date:r.created_at,desc:`Purchase — ${r.product_name} ×${r.quantity}`,ref:r.id.slice(-6),debit:0,credit:Number(r.total_cost||0),type:'restock',by:r.recorded_by}))
       ].sort((a,b)=>new Date(a.date)-new Date(b.date));
       let balance=0;
       const periodLabel={month:'Monthly — '+now.toLocaleDateString('en-KE',{month:'long',year:'numeric'}),week:'Weekly — Last 7 Days',today:'Daily',all:'All Time'}[range];
@@ -2379,15 +2421,19 @@ async rRender(){
       const totalRevenue=allSales.reduce((s,x)=>s+Number(x.total||0),0);
       const totalPurchases=restocks.reduce((s,r)=>s+Number(r.total_cost||0),0);
       const retainedEarnings=totalRevenue-totalPurchases;
+      await SBX.probe();
+      const __recv=(SBX.has.customers&&SBX.has.credit_payments)?((await SBX.debtorsSummary().catch(()=>({total:0}))).total||0):0;
+      const __payb=(SBX.has.supplier_payments&&SBX.has.restockCols)?((await SBX.payablesSummary().catch(()=>({total:0}))).total||0):0;
       const rc=document.getElementById('rBody');
       rc.innerHTML=`
         <div class="rpt-print-header">${P.rptHeader('Balance Sheet','As at '+new Date().toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'}))}</div>
-        <div class="alert a-warn mb sm">This is a simplified Balance Sheet based on data in Smart Books only. It does not include fixed assets, bank loans, receivables or payables not recorded in the app. Have your accountant complete the full statement.</div>
+        <div class="alert a-warn mb sm">This is a simplified Balance Sheet based on data in Smart Books only. It does not include fixed assets or bank loans. Receivables and supplier payables appear only if you record credit sales and credit restocks in Smart Books. Have your accountant complete the full statement.</div>
         <div class="g2">
           <div class="card">
             <div style="font-size:13px;font-weight:700;color:#1b4332;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #1b4332">ASSETS</div>
             <div style="font-size:11px;font-weight:700;color:#5c584f;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Current Assets</div>
-            ${P.rptSummaryRow('Cash from Sales (all time)',App.fmt(totalRevenue))}
+            ${P.rptSummaryRow('Cash received from sales (all time)',App.fmt(totalRevenue-__recv))}
+            ${P.rptSummaryRow('Customers owe you (receivables)',App.fmt(__recv))}
             ${P.rptSummaryRow('Stock / Inventory (at cost)',App.fmt(stockValue))}
             <div style="height:1px;background:#eee;margin:8px 0"></div>
             ${P.rptSummaryRow('TOTAL ASSETS',App.fmt(totalRevenue+stockValue),true,'#15803d')}
@@ -2395,8 +2441,9 @@ async rRender(){
           <div class="card">
             <div style="font-size:13px;font-weight:700;color:#1b4332;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #1b4332">LIABILITIES & EQUITY</div>
             <div style="font-size:11px;font-weight:700;color:#5c584f;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Liabilities</div>
-            ${P.rptSummaryRow('Loans / Creditors (add manually)','—')}
-            ${P.rptSummaryRow('Total Liabilities','—')}
+            ${P.rptSummaryRow('Owed to suppliers (payables)',App.fmt(__payb))}
+            ${P.rptSummaryRow('Loans (add manually)','—')}
+            ${P.rptSummaryRow('Total Liabilities',App.fmt(__payb))}
             <div style="font-size:11px;font-weight:700;color:#5c584f;text-transform:uppercase;letter-spacing:.06em;margin:10px 0 8px">Equity</div>
             ${P.rptSummaryRow('Total Purchases / Cost',App.fmt(totalPurchases))}
             ${P.rptSummaryRow('Retained Earnings',App.fmt(retainedEarnings),false,retainedEarnings>=0?'#15803d':'#b91c1c')}
@@ -2558,8 +2605,10 @@ async rRender(){
             <div style="font-size:13px;font-weight:700;color:#1b4332;margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid #1b4332">PAYE REFERENCE BANDS</div>
             ${P.rptSummaryRow('Up to KSh 24,000','10%')}
             ${P.rptSummaryRow('KSh 24,001 – 32,333','25%')}
-            ${P.rptSummaryRow('Above KSh 32,333','30%')}
-            <div style="margin-top:12px;font-size:11px;color:#8c8880">PAYE applies to employee salaries. Remit by 9th of following month via iTax.</div>
+            ${P.rptSummaryRow('KSh 32,334 – 500,000','30%')}
+            ${P.rptSummaryRow('KSh 500,001 – 800,000','32.5%')}
+            ${P.rptSummaryRow('Above KSh 800,000','35%')}
+            <div style="margin-top:12px;font-size:11px;color:#8c8880">PAYE applies to employee salaries (monthly bands, less KSh 2,400 personal relief). NSSF, SHIF and the Housing Levy are deducted first. Remit by the 9th of the following month via iTax.</div>
           </div>
         </div>`;
       return;
@@ -3064,8 +3113,8 @@ newTransaction(type='expense'){
       </div>
     </div>
     <div class="fg">
-      <label>Reference / Receipt No. <span class="lh">(optional)</span></label>
-      <input type="text" id="txRef" placeholder="e.g. Receipt #1234, LPO-001"/>
+      <label>Supplier eTIMS invoice / Receipt No. <span class="lh">(KRA only allows expenses backed by an eTIMS invoice)</span></label>
+      <input type="text" id="txRef" placeholder="e.g. eTIMS invoice no., receipt #1234"/>
     </div>
     <div class="fg">
       <label>Date</label>
@@ -3175,12 +3224,12 @@ ai(){
   const mc=document.getElementById('mc'),groqKey=App.cfg?.groq_key;
   P._aiMsgs=[];
   mc.innerHTML=`
-    <div class="pg-hd"><div><h2>🤖 AI Accountant</h2><p>Powered by Groq (free) — reads your live business data</p></div>
+    <div class="pg-hd"><div><h2>🤖 AI Accountant</h2><p>Powered by Groq (free) — reads your live sales, stock, credit and tax data</p></div>
       <div class="pg-act"><button class="btn btn-o btn-sm" onclick="P.aiClear()">Clear</button><button class="btn btn-o btn-sm" onclick="P.aiSetup()">⚙ API Key</button></div></div>
     ${!groqKey?`<div class="alert a-warn">No API key. Click ⚙ API Key → get a free key at <a href="https://console.groq.com" target="_blank">console.groq.com</a> → API Keys → Create key.</div>`:''}
     <div class="ai-wrap card" style="padding:0">
       <div class="ai-msgs" id="aiMsgs">
-        <div class="ai-msg bot">👋 Hi! I'm your AI Accountant powered by Groq (Llama 3). I can read your live business data. Ask me anything about sales, stock, revenue, VAT, or fraud!</div>
+        <div class="ai-msg bot">👋 Hi! I'm your AI Accountant. I can read your live business data. Ask me about sales, stock, who owes you, till differences, tax dates, or anything that looks unusual!</div>
       </div>
       <div class="ai-in-row">
         <input type="text" id="aiIn" placeholder="Ask about your business..." onkeyup="if(event.key==='Enter')P.aiSend()"/>
@@ -3210,7 +3259,8 @@ Recent 20 Sales: ${JSON.stringify(sales.slice(0,20).map(s=>({product:s.product_n
 
 KENYA TAX CONTEXT:
 - VAT: 16% standard rate, returns due 20th of following month, file via iTax (itax.kra.go.ke)
-- PAYE: 10% first KSh 24,000 / 25% next KSh 8,333 / 30% above KSh 32,333
+- PAYE monthly bands: 10% to KSh 24,000 / 25% to 32,333 / 30% to 500,000 / 32.5% to 800,000 / 35% above; personal relief KSh 2,400. NSSF, SHIF (2.75%) and Housing Levy (1.5%) are deducted before PAYE.
+- PAYE, SHIF, NSSF, NITA due the 9th of the next month; Housing Levy the 9th working day; VAT and Turnover Tax (1.5%) the 20th. Expenses need eTIMS invoices to be deductible.
 - Withholding tax varies by transaction type
 
 Answer using the live data above. For fraud detection, look for anomalies, unusual sale amounts, or suspicious patterns. Be helpful and explain accounting concepts simply when needed.`;
@@ -3228,41 +3278,8 @@ async aiSend(){
   try{
     const sysProm=await P.aiSysProm();
     const messages=[{role:'system',content:sysProm},...P._aiMsgs.slice(-8)];
-    // Try models in order until one works
-    // Models in priority order — chat-optimised, no reasoning/thinking mode
-    const GROQ_MODELS = [
-      'meta-llama/llama-4-scout-17b-16e-instruct',
-      'meta-llama/llama-4-maverick-17b-128e-instruct',
-      'compound-beta',
-      'llama-3.1-8b-instant',
-      'gemma2-9b-it',
-    ];
-    let data = null, lastErr = '';
-    for (const model of GROQ_MODELS) {
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions',{
-          method:'POST',
-          headers:{'Authorization':`Bearer ${groqKey}`,'Content-Type':'application/json'},
-          body:JSON.stringify({model,messages,max_tokens:700,temperature:0.6,stream:false})
-        });
-        data = await res.json();
-        if (data.error) {
-          lastErr = data.error.message;
-          // If model not found or access denied, try next
-          if (data.error.code === 'model_not_found' ||
-              data.error.message?.includes('does not exist') ||
-              data.error.message?.includes('not have access') ||
-              data.error.message?.includes('decommissioned')) {
-            continue;
-          }
-          break; // Other errors — stop trying
-        }
-        break; // Success
-      } catch(fetchErr) {
-        lastErr = fetchErr.message;
-        break; // Network error — no point retrying
-      }
-    }
+    const __r=await P.groqChat(groqKey,messages);
+    let data=__r.data, lastErr=__r.lastErr;
     document.getElementById(tid)?.remove();
     if(!data || data.error){
       P.aiAppend('bot','❌ AI unavailable: '+(lastErr||'All models failed. Check your Groq API key in Settings → AI Accountant → API Key.'));
@@ -3538,7 +3555,7 @@ async payroll(){
   const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
   mc.innerHTML=`
     <div class="pg-hd">
-      <div><h2>Payroll</h2><p>Process monthly salaries — PAYE, NHIF & NSSF calculated automatically</p></div>
+      <div><h2>Payroll</h2><p>Process monthly salaries — PAYE, SHIF, NSSF &amp; Housing Levy calculated automatically</p></div>
       <div class="pg-act">
         <button class="btn btn-p" onclick="P.newPayrollRun()">+ Process Month</button>
       </div>
@@ -3586,7 +3603,7 @@ async payroll(){
 // Personal relief: KSh 2,400/month
 
 calcPAYE(taxableIncome){
-  // taxableIncome = gross - NSSF (NSSF reduces PAYE base)
+  // taxableIncome = gross - NSSF - SHIF - Housing Levy
   let tax=0, rem=taxableIncome;
   // Band 1: 0 – 24,000 @ 10%
   const b1=Math.min(rem,24000); tax+=b1*0.10; rem-=b1;
@@ -3606,7 +3623,7 @@ calcPAYE(taxableIncome){
 // SHIF (Social Health Insurance Fund) — replaced NHIF from Oct 2023
 // Rate: 2.75% of gross salary (employee portion — employer also pays 1.375%)
 calcSHIF(gross){
-  return Math.round(gross*0.0275);
+  return gross>0?Math.max(300,Math.round(gross*0.0275)):0; // 2.75% of gross, minimum KSh 300
 },
 
 // Keep calcNHIF as alias for backwards compat on old payslips
@@ -3633,11 +3650,12 @@ calcAHL(gross){
 calcNetSalary(basic, allowances=0){
   const gross=Number(basic)+Number(allowances);
   const nssf=P.calcNSSF(gross);
-  // NSSF reduces taxable income for PAYE
-  const taxable=Math.max(0, gross-nssf);
-  const paye=P.calcPAYE(taxable);
   const shif=P.calcSHIF(gross); // SHIF on gross
   const ahl=P.calcAHL(gross);   // AHL on gross
+  // NSSF, SHIF and the employee Housing Levy are all deductible before PAYE
+  // (Tax Laws (Amendment) Act 2024), so they reduce taxable pay.
+  const taxable=Math.max(0, gross-nssf-shif-ahl);
+  const paye=P.calcPAYE(taxable);
   const totalDeductions=paye+shif+nssf+ahl;
   const net=Math.round(gross-totalDeductions);
   return {gross,paye,nhif:shif,shif,nssf,ahl,net};
@@ -3753,7 +3771,7 @@ async newPayrollRun(){
   const month=document.getElementById('prMonth')?.value||String(now.getMonth()+1);
   const year=document.getElementById('prYear')?.value||String(now.getFullYear());
   M.open(`Process Payroll — ${months[month]} ${year}`,`
-    <div class="alert a-info sm">Deductions (PAYE, NHIF, NSSF) are calculated automatically using current Kenya rates.</div>
+    <div class="alert a-info sm">Deductions (PAYE, SHIF, NSSF, Housing Levy) are calculated automatically using current Kenya rates.</div>
     <div id="payRunRows">
       ${employees.map((e,i)=>{
         const calc=P.calcNetSalary(e.basic_salary,e.allowances||0);
@@ -4104,9 +4122,9 @@ async settings(){
         </div>
         <div class="card">
           <div class="card-ttl">App Info</div>
-          <div class="fb" style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="muted">Version</span><span>Smart Books v5.0</span></div>
+          <div class="fb" style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="muted">Version</span><span>Smart Books v6.0</span></div>
           <div class="fb" style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="muted">Database</span><span>Supabase (PostgreSQL)</span></div>
-          <div class="fb" style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="muted">AI</span><span>Groq — Qwen 3.6 27B (free)</span></div>
+          <div class="fb" style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="muted">AI</span><span>Groq (free) — model picked automatically</span></div>
           <div class="fb" style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="muted">This Device</span><span class="mono" style="font-size:10px">${Auth.deviceToken()}</span></div>
           <div id="devList" class="mt"></div>
           <button class="btn btn-o btn-sm mt" onclick="P.loadDevices()">View Linked Devices</button>
@@ -4770,6 +4788,1698 @@ function installApp() {
       </div>`, []);
   }
 }
+
+// ══════════════════════════════════════════════════════════════════
+//  SMART BOOKS v6 ADD-ONS
+//  Customers & credit · Basket/discounts/returns · Till close · Audit log
+//  Export & backup · Supplier payables · Tax calendar · Demo mode
+//  (Everything below extends the objects above; nothing above is removed.)
+// ══════════════════════════════════════════════════════════════════
+const SBX = {
+  VERSION: '6.0',
+  demo: false,
+  has: { customers:false, credit_payments:false, supplier_payments:false, audit_log:false, till_closes:false, salesCols:false, restockCols:false },
+  _probePromise: null,
+
+  // Supabase returns at most ~1000 rows per request; this pages until nothing more comes back
+  async selectAll(table, filters, order){
+    const out=[]; const size=1000;
+    for(let off=0; off<500000;){
+      const rows=await SB.select(table,(filters?filters+'&':'')+`limit=${size}&offset=${off}`,order||'id.asc');
+      if(!rows.length) break; out.push(...rows); off+=rows.length;
+    }
+    return out;
+  },
+
+  // ── small helpers ──
+  esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
+  n(v){ const x=Number(v); return isFinite(x)?x:0; },
+  r2(v){ return Math.round((Number(v)||0)*100)/100; },
+  $(id){ return document.getElementById(id); },
+  dkey(iso){ const d=new Date(iso); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); },
+  todayKey(){ return SBX.dkey(new Date()); },
+  daysAgo(iso){ return Math.floor((Date.now()-new Date(iso).getTime())/86400000); },
+  phone(p){ let s=String(p||'').replace(/[^\d+]/g,'').replace(/^\+/,''); if(s.startsWith('0')) s='254'+s.slice(1); else if(s.length===9&&(s[0]==='7'||s[0]==='1')) s='254'+s; return s; },
+  wa(phone,text){ const a=document.createElement('a'); a.href='https://wa.me/'+SBX.phone(phone)+'?text='+encodeURIComponent(text); a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); },
+  biz(){ return App.cfg?.business||{}; },
+  cur(){ return SBX.biz().currency||'KSh'; },
+  isStaff(){ return App.cu && (App.cu.role==='owner'||App.cu.role==='manager'); },
+
+  csvCell(v){
+    if(v==null) return '';
+    let s=String(v);
+    if(typeof v==='string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s="'"+s; // stop spreadsheet formula injection
+    return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  },
+  csv(rows, headers){
+    const cols = headers || (rows[0]?Object.keys(rows[0]):[]);
+    return '\ufeff'+[cols.map(SBX.csvCell).join(',')].concat(rows.map(r=>cols.map(c=>SBX.csvCell(r[c])).join(','))).join('\r\n');
+  },
+  download(name,text,mime){
+    const b=new Blob([text],{type:mime||'text/plain'}); const a=document.createElement('a');
+    a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },600);
+  },
+
+  // ══════════ DATABASE UPGRADE (schema detection) ══════════
+  SQL: `-- Smart Books v6 database upgrade — safe to run more than once
+create table if not exists customers(id text primary key, name text not null, phone text, email text, address text, credit_limit numeric default 0, notes text, active boolean default true, created_by text, created_at timestamptz default now());
+create table if not exists credit_payments(id text primary key, customer_id text, customer_name text, amount numeric not null, method text, reference text, note text, received_by text, received_by_id text, created_at timestamptz default now());
+create table if not exists supplier_payments(id text primary key, supplier text, amount numeric not null, method text, reference text, note text, paid_by text, created_at timestamptz default now());
+create table if not exists audit_log(id text primary key, action text, entity text, entity_id text, detail text, user_name text, user_id text, role text, created_at timestamptz default now());
+create table if not exists till_closes(id text primary key, user_id text, user_name text, closed_by text, shift_date text, opening_float numeric default 0, expected_cash numeric default 0, counted_cash numeric default 0, variance numeric default 0, mpesa_total numeric default 0, card_total numeric default 0, bank_total numeric default 0, credit_total numeric default 0, notes text, denominations text, created_at timestamptz default now());
+alter table sales add column if not exists customer_id text;
+alter table sales add column if not exists discount numeric default 0;
+alter table sales add column if not exists unit_cost numeric;
+alter table restocks add column if not exists on_credit boolean default false;
+alter table restocks add column if not exists due_date text;
+-- These match how your existing tables work (the app talks to Supabase with its public key).
+alter table customers disable row level security;
+alter table credit_payments disable row level security;
+alter table supplier_payments disable row level security;
+alter table audit_log disable row level security;
+alter table till_closes disable row level security;
+-- Ask the API to pick up the new tables/columns straight away
+notify pgrst, 'reload schema';`,
+
+  async _head(table, select){
+    try{ const r=await fetch(`${SB._url}/rest/v1/${table}?select=${select}&limit=1`,{headers:SB.headers()}); return r.ok; }
+    catch(e){ return null; }
+  },
+  probe(force){
+    if(SBX.demo){ Object.keys(SBX.has).forEach(k=>SBX.has[k]=true); return Promise.resolve(SBX.has); }
+    if(force) SBX._probePromise=null;
+    if(SBX._probePromise) return SBX._probePromise;
+    SBX._probePromise=(async()=>{
+      if(!navigator.onLine||!SB._url){
+        try{ const c=JSON.parse(localStorage.getItem('sbx_has')||'null'); if(c) Object.assign(SBX.has,c); }catch(e){}
+        SBX._probePromise=null; return SBX.has;
+      }
+      const checks={ customers:['customers','id'], credit_payments:['credit_payments','id'], supplier_payments:['supplier_payments','id'],
+        audit_log:['audit_log','id'], till_closes:['till_closes','id'], salesCols:['sales','customer_id,discount,unit_cost'], restockCols:['restocks','on_credit,due_date'] };
+      for(const [k,[t,s]] of Object.entries(checks)){ const ok=await SBX._head(t,s); if(ok!==null) SBX.has[k]=ok; }
+      try{ localStorage.setItem('sbx_has',JSON.stringify(SBX.has)); }catch(e){}
+      SBX.flushAudit();
+      return SBX.has;
+    })();
+    return SBX._probePromise;
+  },
+  allReady(){ return Object.values(SBX.has).every(Boolean); },
+  async guard(keys, title){
+    await SBX.probe();
+    const miss=keys.filter(k=>!SBX.has[k]);
+    if(!miss.length) return true;
+    SBX.renderUpgrade(title, miss);
+    return false;
+  },
+  renderUpgrade(title, miss){
+    const mc=SBX.$('mc'); if(!mc) return;
+    const owner=App.cu?.role==='owner';
+    mc.innerHTML=`<div class="pg-hd"><div><h2>${SBX.esc(title)}</h2><p>One-time database upgrade needed</p></div></div>
+      <div class="card">
+        <div class="alert a-warn">This feature needs a few new tables in your Supabase database${miss&&miss.length?` (missing: ${SBX.esc(miss.join(', '))})`:''}. It takes about a minute and does not touch your existing data.</div>
+        ${owner?`<ol class="steps-ol">
+          <li>Open your <strong>Supabase</strong> project → <strong>SQL Editor</strong> → <strong>New query</strong></li>
+          <li>Press <strong>Copy SQL</strong> below and paste it into the editor</li>
+          <li>Press <strong>Run</strong>, then come back here and press <strong>Re-check</strong></li>
+        </ol>
+        <textarea readonly id="sbxSqlBox" style="width:100%;height:180px;font-family:monospace;font-size:11px;padding:8px;border:1.5px solid var(--border);border-radius:8px">${SBX.esc(SBX.SQL)}</textarea>
+        <div class="pg-act" style="margin-top:10px"><button class="btn btn-p" onclick="SBX.copySQL()">Copy SQL</button><button class="btn btn-o" onclick="SBX.recheck()">Re-check</button></div>`
+        :`<p class="muted">Ask the business owner to open <strong>Settings → Database upgrade</strong> and run it once.</p>`}
+      </div>`;
+  },
+  async copySQL(){
+    try{ await navigator.clipboard.writeText(SBX.SQL); T.ok('SQL copied — paste it in the Supabase SQL Editor.'); }
+    catch(e){ const b=SBX.$('sbxSqlBox'); if(b){ b.select(); T.info('Press Ctrl+C to copy.'); } }
+  },
+  async recheck(){
+    T.info('Checking database…');
+    await SBX.probe(true);
+    if(SBX.allReady()){ T.ok('✓ Upgrade detected — all new features are ready.'); }
+    else T.warn('Some tables are still missing. Run the SQL and try again.');
+    App.nav(App.currentPage||'dashboard');
+  },
+
+  // ══════════ AUDIT LOG (queued locally, flushed when online) ══════════
+  _aq(){ try{ return JSON.parse(localStorage.getItem('sbx_audit_q')||'[]'); }catch(e){ return []; } },
+  _setAq(a){ try{ localStorage.setItem('sbx_audit_q',JSON.stringify(a.slice(-300))); }catch(e){} },
+  audit(action, entity, detail, entityId){
+    try{
+      const row={ id:SB.genId('AU'), action, entity:entity||'', entity_id:entityId||'',
+        detail:typeof detail==='string'?detail:JSON.stringify(detail||{}),
+        user_name:App.cu?.name||'', user_id:App.cu?.id||'', role:App.cu?.role||'', created_at:new Date().toISOString() };
+      const q=SBX._aq(); q.push(row); SBX._setAq(q);
+      SBX.flushAudit();
+    }catch(e){}
+  },
+  async flushAudit(){
+    if(SBX._flushing||!SBX.has.audit_log||!navigator.onLine) return;
+    SBX._flushing=true;
+    try{
+      let q=SBX._aq();
+      while(q.length){
+        const batch=q.slice(0,50);
+        try{ await SB.insert('audit_log', batch); }
+        catch(e){
+          // bulk failed — try singly; drop a row that the server rejects so one bad row cannot block the rest
+          for(const r of batch){ try{ await SB.insert('audit_log', r); }catch(e2){ if(!navigator.onLine) throw e2; } }
+        }
+        const sent=new Set(batch.map(b=>b.id));
+        q=SBX._aq().filter(x=>!sent.has(x.id)); SBX._setAq(q);
+      }
+    }catch(e){ /* offline — keep queue */ }
+    SBX._flushing=false;
+  },
+  notify(message,type){ try{ SB.insert('notifications',{id:SB.genId('N'),message,type:type||'info',read_by:''}).catch(()=>{}); }catch(e){} },
+
+  // ══════════ STARTUP HOOK ══════════
+  onStart(){
+    // Non-owners don't need the AI key in memory (defence in depth — the real fix is a server-side proxy)
+    if(App.cu && App.cu.role!=='owner' && App.cfg && App.cfg.groq_key){
+      App.cfg={...App.cfg, groq_key:''};
+      try{ const c=JSON.parse(localStorage.getItem('sb_appcfg')||'{}'); c.groq_key=''; localStorage.setItem('sb_appcfg',JSON.stringify(c)); }catch(e){}
+    }
+    SBX.probe().then(()=>{ SBX.flushAudit(); if(SBX.has.customers) SBX.customersCached(true).catch(()=>{}); }).catch(()=>{});
+    window.addEventListener('online',()=>SBX.flushAudit());
+  },
+
+  // ══════════ DASHBOARD WIDGETS ══════════
+  async dashExtras(){
+    const u=App.cu; if(!u||u.role==='sales') return;
+    const mc=SBX.$('mc'); const host=mc&&mc.querySelector('.pg-hd'); if(!host) return;
+    let box=SBX.$('sbxDash');
+    if(!box){ box=document.createElement('div'); box.id='sbxDash'; host.insertAdjacentElement('afterend',box); }
+    await SBX.probe();
+    const html=[]; const kpis=[];
+    if(u.role==='owner' && !SBX.allReady() && navigator.onLine){
+      html.push(`<div class="alert a-info">🆕 <strong>Smart Books v6 is ready.</strong> Customer credit tracking, till close, audit log and supplier payables need a one-minute database upgrade. <button class="btn btn-p btn-sm" style="margin-left:8px" onclick="App.nav('settings')">Upgrade now</button></div>`);
+    }
+    try{
+      if(SBX.has.customers&&SBX.has.credit_payments&&navigator.onLine){
+        const L=await SBX.debtorsSummary();
+        kpis.push(`<div class="sbx-kpi ${L.overdue>0?'warn':''}" onclick="App.nav('customers')" style="cursor:pointer"><div class="l">Customers owe you</div><div class="v">${App.fmt(L.total)}</div><div class="sm muted">${L.count} customer${L.count===1?'':'s'}${L.overdue>0?` · ${App.fmt(L.overdue)} over 30 days`:''}</div></div>`);
+      }
+      if(u.role==='owner' && SBX.has.supplier_payments&&SBX.has.restockCols&&navigator.onLine){
+        const Pb=await SBX.payablesSummary();
+        kpis.push(`<div class="sbx-kpi ${Pb.overdue>0?'bad':''}" onclick="App.nav('payables')" style="cursor:pointer"><div class="l">You owe suppliers</div><div class="v">${App.fmt(Pb.total)}</div><div class="sm muted">${Pb.count} supplier${Pb.count===1?'':'s'}${Pb.overdue>0?` · ${App.fmt(Pb.overdue)} overdue`:''}</div></div>`);
+      }
+    }catch(e){}
+    const dl=SBX.nextDeadlines(3);
+    kpis.push(`<div class="sbx-kpi ${dl[0]&&dl[0].days<=3?'bad':dl[0]&&dl[0].days<=7?'warn':''}" onclick="App.nav('tax')" style="cursor:pointer"><div class="l">Next tax deadline</div><div class="v" style="font-size:16px">${SBX.esc(dl[0].label)}</div><div class="sm muted">${dl[0].days<=0?'Due today':dl[0].days+' day'+(dl[0].days===1?'':'s')+' left'} · ${SBX.esc(dl[0].dateLabel)}</div></div>`);
+    if(kpis.length) html.push(`<div class="sbx-kpis">${kpis.join('')}</div>`);
+    if(u.role==='owner'){
+      const lb=localStorage.getItem('sbx_last_backup'); const age=lb?SBX.daysAgo(lb):999;
+      if(age>7 && navigator.onLine) html.push(`<div class="alert a-warn">💾 ${lb?`Your last backup was ${age} days ago.`:'You have never downloaded a backup.'} <button class="btn btn-o btn-sm" style="margin-left:8px" onclick="SBX.backupDownload()">Download backup</button></div>`);
+    }
+    box.innerHTML=html.join('');
+  }
+};
+
+// ── Hook: after login, kick off schema probe + audit flush ──
+(function(){
+  const _start=App.startApp;
+  App.startApp=function(){ _start.apply(this,arguments); try{ SBX.onStart(); if(SBX.demo) SBX.Demo.afterStart(); }catch(e){ console.warn(e); } };
+  const _login=App.login;
+  App.login=async function(){
+    const r=await _login.apply(this,arguments);
+    if(App.cu){ SBX.audit('login','user','Signed in',App.cu.id); }
+    return r;
+  };
+  const _logout=App.logout;
+  App.logout=function(){ if(App.cu) SBX.audit('logout','user','Signed out',App.cu.id); if(SBX.demo){ location.href=location.pathname; return; } return _logout.apply(this,arguments); };
+  const _dash=P.dashboard;
+  P.dashboard=async function(){ await _dash.apply(P,arguments); try{ await SBX.dashExtras(); }catch(e){} };
+})();
+
+// ══════════════════════════════════════════════════════
+//  SALES: basket · discounts · credit customers · returns · voids · receipts
+// ══════════════════════════════════════════════════════
+Object.assign(SBX, {
+  // Build one receipt/invoice object out of the sale rows that share an invoice number
+  receiptFrom(rows){
+    rows=[...rows].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    const first=rows[0];
+    const lines=rows.map(r=>({ name:r.product_name, qty:SBX.n(r.quantity), unit:SBX.n(r.unit_price), total:SBX.n(r.total), disc:SBX.n(r.discount) }));
+    const total=SBX.r2(lines.reduce((s,l)=>s+l.total,0));
+    const discount=SBX.r2(lines.reduce((s,l)=>s+l.disc,0));
+    return { id:first.id, _ids:rows.map(r=>r.id), invoice_number:first.invoice_number, created_at:first.created_at,
+      customer:first.customer, payment_method:first.payment_method, sold_by:first.sold_by, notes:first.notes||'',
+      lines, total, discount, isReturn:lines.every(l=>l.qty<0),
+      product_name:lines.length>1?`${lines.length} items`:lines[0].name,
+      quantity:lines.length>1?lines.reduce((s,l)=>s+l.qty,0):lines[0].qty,
+      unit_price:lines.length>1?total:lines[0].unit };
+  },
+  async saleGroup(saleId){
+    const ls=P._lastSale;
+    if(ls && (ls.id===saleId || (ls._ids||[]).includes(saleId))) return ls;
+    let row=(P._sales||[]).find(x=>x.id===saleId);
+    if(!row){ try{ row=(await SB.select('sales',`id=eq.${saleId}`))[0]; }catch(e){} }
+    if(!row) return null;
+    let rows=row.invoice_number?(P._sales||[]).filter(x=>x.invoice_number===row.invoice_number):[row];
+    if(!rows.some(x=>x.id===row.id)) rows=[row];
+    if(row.invoice_number && rows.length<2 && navigator.onLine){
+      try{ const more=await SB.select('sales',`invoice_number=eq.${encodeURIComponent(row.invoice_number)}`); if(more.length) rows=more; }catch(e){}
+    }
+    return SBX.receiptFrom(rows);
+  },
+  invRef(s){ return s.invoice_number||String(s.id).slice(-6).toUpperCase(); },
+
+  async customersCached(force){
+    if(!SBX.has.customers) return [];
+    if(!force && SBX._custList) return SBX._custList;
+    if(navigator.onLine){
+      try{ SBX._custList=await SB.select('customers','active=eq.true','name.asc'); try{localStorage.setItem('sbx_cust_cache',JSON.stringify(SBX._custList));}catch(e){} return SBX._custList; }catch(e){}
+    }
+    try{ SBX._custList=JSON.parse(localStorage.getItem('sbx_cust_cache')||'[]'); }catch(e){ SBX._custList=[]; }
+    return SBX._custList;
+  },
+  async fetchOne(table,id){ const r=await SB.select(table,`id=eq.${id}`); return r[0]; }
+});
+
+Object.assign(P, {
+  _bk:{lines:[],disc:{t:'none',v:0}}, _custs:[], _bkCust:null,
+
+  // ─── NEW SALE (basket) ───
+  async newSale(){
+    let prods;
+    if(!navigator.onLine){
+      const cached=localStorage.getItem('sb_stock_cache');
+      prods=cached?JSON.parse(cached).filter(p=>Number(p.quantity||0)>0):[];
+      if(!prods.length) return T.warn('📡 Offline — no cached products. Connect to internet first, then try again.');
+    } else {
+      try{ prods=await SB.select('products','active=eq.true&quantity=gt.0','name.asc'); }catch(e){ return T.err('Could not load products.'); }
+      if(!prods.length) return T.warn('No products in stock. Add products first.');
+    }
+    await SBX.probe();
+    P._custs=await SBX.customersCached();
+    P._prods=prods; P._selPM='Cash'; P._bkCust=null; P._bk={lines:[],disc:{t:'none',v:0}};
+    const cur=SBX.cur();
+    M.open('Record New Sale',`
+      <div class="fg"><label>Product</label>
+        <select id="sp" onchange="P._spChg()"><option value="">— Select product —</option>
+          ${prods.map(p=>`<option value="${p.id}" data-price="${p.selling_price}" data-stock="${p.quantity}">${SBX.esc(p.name)} (${p.quantity} in stock)</option>`).join('')}
+        </select></div>
+      <div id="spInfo" class="alert a-info hidden"></div>
+      <div class="g2">
+        <div class="fg"><label>Quantity</label><input type="number" id="bq" min="1" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();P._bkAdd();}"/></div>
+        <div class="fg"><label>Unit Price</label><input type="number" id="bp" min="0" step="0.01" onkeydown="if(event.key==='Enter'){event.preventDefault();P._bkAdd();}"/></div>
+      </div>
+      <button type="button" class="btn btn-g btn-sm" style="margin-bottom:12px" onclick="P._bkAdd()">+ Add item to sale</button>
+      <div id="bkList"></div>
+      <div class="g2">
+        <div class="fg"><label>Discount <span class="lh">(optional)</span></label>
+          <select id="bdt" onchange="P._bkDisc()"><option value="none">No discount</option><option value="amount">Amount (${SBX.esc(cur)})</option><option value="percent">Percent (%)</option></select></div>
+        <div class="fg"><label>&nbsp;</label><input type="number" id="bdv" min="0" step="0.01" placeholder="0" disabled oninput="P._bkDisc()"/></div>
+      </div>
+      <div class="fg"><label>Payment Method</label>
+        <div class="pay-method-grid">
+          ${[['Cash','💵'],['Mpesa','📱'],['Card','💳'],['Cheque','📝'],['Bank','🏦'],['Credit','⏳'],['Pochi','👛'],['Other','💱']].map(([m,ic])=>
+            `<div class="pm-opt ${m==='Cash'?'selected':''}" onclick="P._selPMFn('${m}',this)"><div class="pm-icon">${ic}</div><div class="pm-name">${m}</div></div>`).join('')}
+        </div>
+      </div>
+      <div id="mpesaPanel" class="mpesa-panel hidden">
+        <h4>Mpesa Payment Details</h4>
+        <div class="mpesa-type-tabs">
+          <div class="mt-tab active" onclick="P._mpesaType('till',this)">Till Number</div>
+          <div class="mt-tab" onclick="P._mpesaType('paybill',this)">Paybill</div>
+          <div class="mt-tab" onclick="P._mpesaType('pochi',this)">Pochi la Biashara</div>
+          <div class="mt-tab" onclick="P._mpesaType('sendmoney',this)">Send Money</div>
+        </div>
+        <div id="mpesaInstructions" style="font-size:13px;color:var(--text2);line-height:1.8;background:#fff;padding:10px;border-radius:8px"></div>
+        <div id="stkSection" class="hidden" style="margin-top:10px">
+          <div class="fg"><label>Customer Phone (for STK Push)</label><input type="tel" id="stkPhone" placeholder="e.g. 0712 345 678"/></div>
+          <button class="btn btn-p btn-full" onclick="P.sendSTK()" id="stkBtn">📲 Send Payment Request to Customer's Phone</button>
+          <div id="stkStatus" class="hidden"></div>
+        </div>
+      </div>
+      <div class="fg"><label>Customer Name <span class="lh" id="scLbl">(optional)</span></label>
+        <input type="text" id="scust" placeholder="Walk-in customer" list="custDL" autocomplete="off" oninput="P._custChg()"/>
+        <datalist id="custDL">${(P._custs||[]).map(c=>`<option value="${SBX.esc(c.name)}"></option>`).join('')}</datalist></div>
+      <div id="creditPanel" class="alert a-warn hidden"></div>
+      <div class="fg"><label>Notes <span class="lh">(optional)</span></label><input type="text" id="snotes"/></div>
+      <input type="hidden" id="sq" value="1"/><input type="hidden" id="sup" value="0"/>
+      <div class="card" style="background:var(--green-pale);border-color:var(--green)">
+        <div class="fb sm"><span>Subtotal</span><span id="ssub">${SBX.esc(cur)} 0.00</span></div>
+        <div class="fb sm" id="sdiscRow" style="display:none"><span>Discount</span><span id="sdisc" style="color:var(--red)">− ${SBX.esc(cur)} 0.00</span></div>
+        <div class="fb"><span class="bold">Total:</span><span id="stotal" style="font-family:var(--fd);font-size:18px;color:var(--green)">${SBX.esc(cur)} 0.00</span></div>
+      </div>`,
+      [{lbl:'Cancel',cls:'btn-o',fn:'M.close()'},{lbl:'Record Sale ✓',cls:'btn-p',fn:'P.saveSale()'}]);
+    P._bkRender();
+  },
+
+  _spChg(){
+    const s=SBX.$('sp'), o=s.options[s.selectedIndex]; const info=SBX.$('spInfo');
+    if(!o||!o.value){ info.classList.add('hidden'); return; }
+    SBX.$('bp').value=o.dataset.price;
+    const inBk=P._bk.lines.filter(l=>l.pid===o.value).reduce((a,l)=>a+l.qty,0);
+    info.textContent=`${Number(o.dataset.stock)-inBk} units available${inBk?` (${inBk} already in this sale)`:''}`;
+    info.classList.remove('hidden');
+  },
+  _calcT(){ P._bkRender(); },
+
+  _bkAdd(){
+    const pid=SBX.$('sp').value; if(!pid){ T.err('Select a product.'); return false; }
+    const qty=parseInt(SBX.$('bq').value), price=parseFloat(SBX.$('bp').value);
+    if(!qty||qty<1){ T.err('Quantity must be at least 1.'); return false; }
+    if(!(price>=0)||SBX.$('bp').value===''){ T.err('Enter a valid price.'); return false; }
+    if(price<=0){ T.err('Price must be more than zero.'); return false; }
+    const prod=(P._prods||[]).find(p=>p.id===pid); if(!prod){ T.err('Product not found.'); return false; }
+    const inBk=P._bk.lines.filter(l=>l.pid===pid).reduce((a,l)=>a+l.qty,0);
+    if(qty+inBk>Number(prod.quantity)){ T.err(`Only ${prod.quantity} in stock${inBk?` (${inBk} already in this sale)`:''}.`); return false; }
+    const ex=P._bk.lines.find(l=>l.pid===pid && l.price===price);
+    if(ex) ex.qty+=qty; else P._bk.lines.push({pid,name:prod.name,qty,price,cost:SBX.n(prod.cost_price),list:SBX.n(prod.selling_price)});
+    SBX.$('sp').value=''; SBX.$('bq').value=1; SBX.$('bp').value=''; SBX.$('spInfo').classList.add('hidden');
+    P._bkRender(); return true;
+  },
+  _bkDel(i){ P._bk.lines.splice(i,1); P._bkRender(); },
+  _bkDisc(){
+    const t=SBX.$('bdt').value, v=SBX.$('bdv');
+    v.disabled=(t==='none'); if(t==='none') v.value='';
+    P._bk.disc={t,v:SBX.n(v.value)}; P._bkRender();
+  },
+  _bkTotals(){
+    const sub=SBX.r2(P._bk.lines.reduce((s,l)=>s+l.qty*l.price,0)); const d=P._bk.disc||{t:'none',v:0}; let disc=0;
+    if(sub>0){
+      if(d.t==='amount') disc=Math.min(sub,Math.max(0,SBX.n(d.v)));
+      else if(d.t==='percent') disc=sub*Math.min(100,Math.max(0,SBX.n(d.v)))/100;
+    }
+    disc=SBX.r2(disc);
+    return {sub,disc,total:SBX.r2(sub-disc)};
+  },
+  _bkAlloc(){ // spread the discount over the lines (remainder goes on the last line so the total is exact)
+    const {sub,disc}=P._bkTotals(); let left=disc; const n=P._bk.lines.length;
+    return P._bk.lines.map((l,i)=>{
+      const gross=SBX.r2(l.qty*l.price);
+      let d=(i===n-1)?left:(sub>0?SBX.r2(disc*gross/sub):0);
+      d=Math.min(Math.max(0,d),gross); left=SBX.r2(left-d);
+      return {...l,gross,disc:d,net:SBX.r2(gross-d)};
+    });
+  },
+  _bkRender(){
+    const el=SBX.$('bkList'); if(!el) return;
+    const L=P._bk.lines, t=P._bkTotals();
+    el.innerHTML=L.length?`<div class="card" style="padding:4px 12px;margin-bottom:12px">${L.map((l,i)=>`
+      <div class="sbx-line"><div style="flex:1;min-width:0"><strong>${SBX.esc(l.name)}</strong><div class="sm muted">${l.qty} × ${App.fmt(l.price)}</div></div>
+      <div style="font-weight:600">${App.fmt(l.qty*l.price)}</div>
+      <button class="btn btn-d btn-sm" type="button" onclick="P._bkDel(${i})" aria-label="Remove item">✕</button></div>`).join('')}</div>`
+      :`<div class="muted sm" style="margin-bottom:12px">No items yet — pick a product, then press “Add item to sale”.</div>`;
+    const set=(id,v)=>{ const e=SBX.$(id); if(e) e.textContent=v; };
+    set('ssub',App.fmt(t.sub)); set('stotal',App.fmt(t.total)); set('sdisc','− '+App.fmt(t.disc));
+    const dr=SBX.$('sdiscRow'); if(dr) dr.style.display=t.disc>0?'flex':'none';
+    const sup=SBX.$('sup'); if(sup) sup.value=t.total; const sq=SBX.$('sq'); if(sq) sq.value=1;
+    P._mpesaRefresh();
+  },
+  _mpesaRefresh(){
+    const tab=document.querySelector('.mt-tab.active'); const panel=SBX.$('mpesaPanel');
+    if(!tab||!panel||panel.classList.contains('hidden')) return;
+    const m=/_mpesaType\('(\w+)'/.exec(tab.getAttribute('onclick')||''); if(m) P._mpesaType(m[1],null);
+  },
+  _selPMFn(method,el){
+    document.querySelectorAll('.pm-opt').forEach(e=>e.classList.remove('selected'));
+    el.classList.add('selected'); P._selPM=method;
+    const panel=SBX.$('mpesaPanel');
+    if(method==='Mpesa'||method==='Pochi'){ panel.classList.remove('hidden'); P._mpesaType(method==='Pochi'?'pochi':'till',document.querySelector('.mt-tab')); }
+    else panel.classList.add('hidden');
+    const cp=SBX.$('creditPanel'); if(cp) cp.classList.toggle('hidden',method!=='Credit');
+    const lbl=SBX.$('scLbl'); if(lbl) lbl.textContent=method==='Credit'?'(required for credit)':'(optional)';
+    P._custChg(true);
+  },
+  _custChg(force){
+    const panel=SBX.$('creditPanel'); if(!panel||P._selPM!=='Credit') return;
+    const name=(SBX.$('scust').value||'').trim();
+    const c=(P._custs||[]).find(x=>x.name.toLowerCase()===name.toLowerCase())||null;
+    const wasNew=!!SBX.$('scphone'); const keepPhone=SBX.$('scphone')?SBX.$('scphone').value:'';
+    if(!force && ((c&&P._bkCust&&c.id===P._bkCust.id)||(!c&&!P._bkCust&&wasNew))) return; // nothing changed
+    P._bkCust=c;
+    if(!SBX.has.customers){ panel.innerHTML='⏳ <strong>Credit sale.</strong> Run the database upgrade (Settings) to track who owes you.'; return; }
+    if(c){
+      panel.innerHTML=`⏳ <strong>Credit sale to ${SBX.esc(c.name)}.</strong>${c.phone?'':' No phone number saved.'}${SBX.n(c.credit_limit)>0?` Credit limit: ${App.fmt(c.credit_limit)}.`:''}`;
+    } else {
+      panel.innerHTML=`⏳ <strong>${name?'New credit customer.':'Credit sale — enter the customer’s name above.'}</strong> ${name?'They will be added to your customer list.':''}
+        <div class="fg" style="margin:8px 0 0"><label>Customer phone <span class="lh">(for payment reminders)</span></label><input type="tel" id="scphone" placeholder="e.g. 0712 345 678" value="${SBX.esc(keepPhone)}"/></div>`;
+    }
+  },
+
+  // ─── SAVE SALE ───
+  async saveSale(){
+    const pending=SBX.$('sp')?.value;
+    if(pending){
+      if(P._bk.lines.length) return T.err('You picked a product but did not add it. Press “Add item to sale”, or clear the product.');
+      if(!P._bkAdd()) return;
+    }
+    if(!P._bk.lines.length) return T.err('Add at least one item to the sale.');
+    const pm=P._selPM||'Cash', online=Offline.isOnline();
+    let custName=(SBX.$('scust').value||'').trim();
+    const notes=(SBX.$('snotes').value||'').trim();
+    const lines=P._bkAlloc(), tot=P._bkTotals();
+    if(tot.total<=0) return T.err('The total must be more than zero.');
+    let cust=null;
+    if(pm==='Credit'){
+      if(!custName) return T.err('Enter the customer’s name for a credit sale.');
+      if(SBX.has.customers){
+        cust=(P._custs||[]).find(c=>c.name.toLowerCase()===custName.toLowerCase())||null;
+        if(!cust && !online) return T.err('📡 Offline — you can only sell on credit to customers already in your list.');
+        if(cust && SBX.n(cust.credit_limit)>0 && online){
+          try{
+            const bal=await SBX.customerBalance(cust);
+            if(bal+tot.total>SBX.n(cust.credit_limit)){
+              const over=SBX.r2(bal+tot.total-SBX.n(cust.credit_limit));
+              if(!SBX.isStaff()) return T.err(`Credit limit exceeded by ${App.fmt(over)}. Ask the owner or manager.`);
+              if(!await Confirm.show({title:'Over credit limit',msg:`${cust.name} owes ${App.fmt(bal)} and the limit is ${App.fmt(cust.credit_limit)}. This sale puts them ${App.fmt(over)} over. Continue anyway?`,okLabel:'Continue',okClass:'btn-p',ico:'⚠️'})) return;
+            }
+          }catch(e){}
+        }
+      }
+    }
+    const btn=document.querySelector('#mFt .btn-p'); if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
+    const reset=()=>{ if(btn){ btn.disabled=false; btn.textContent='Record Sale ✓'; } };
+    try{
+      // fresh stock check (another till may have sold the same item)
+      let fresh={};
+      if(online){
+        (await SB.select('products','active=eq.true')).forEach(p=>fresh[p.id]=p);
+        const need={}; lines.forEach(l=>need[l.pid]=(need[l.pid]||0)+l.qty);
+        for(const pid of Object.keys(need)){
+          const p=fresh[pid]; const nm=lines.find(l=>l.pid===pid).name;
+          if(!p) throw new Error(`${nm} is no longer available.`);
+          if(Number(p.quantity)<need[pid]) { reset(); return T.err(`${nm}: only ${p.quantity} left in stock.`); }
+        }
+      }
+      // create the credit customer if needed
+      if(pm==='Credit' && SBX.has.customers && !cust){
+        const phone=(SBX.$('scphone')?.value||'').trim();
+        cust={id:SB.genId('C'),name:custName,phone,credit_limit:0,active:true,created_by:App.cu.name};
+        await SB.insert('customers',cust); SBX._custList=null;
+        SBX.audit('customer.create','customer',{name:custName,phone,via:'credit sale'},cust.id);
+      }
+      if(cust) custName=cust.name;
+      // invoice number
+      let inv;
+      if(online){
+        try{ const c=await SB.getConfig('invoice_counter'); const next=(parseInt(c||'0')+1); await SB.setConfig('invoice_counter',String(next)); inv=String(next).padStart(4,'0'); }
+        catch(e){ inv=Date.now().toString(36).toUpperCase().slice(-5); }
+      } else inv='OFF-'+Date.now().toString(36).toUpperCase().slice(-5);
+      const now=new Date().toISOString();
+      const rows=lines.map(l=>{
+        const r={id:SB.genId('S'),invoice_number:inv,product_id:l.pid,product_name:l.name,quantity:l.qty,unit_price:l.price,total:l.net,
+          payment_method:pm,customer:custName||'Walk-in',notes,sold_by:App.cu.name,sold_by_id:App.cu.id,created_at:now};
+        if(SBX.has.salesCols){ r.customer_id=cust?cust.id:null; r.discount=l.disc; r.unit_cost=l.cost; }
+        return r;
+      });
+      const receipt=SBX.receiptFrom(rows); P._lastSale=receipt;
+      const byPid={}; lines.forEach(l=>byPid[l.pid]=(byPid[l.pid]||0)+l.qty);
+
+      if(!online){
+        rows.forEach(r=>Offline.addToQueue(r,{id:r.product_id,deducted:r.quantity}));
+        Object.keys(byPid).forEach(pid=>{
+          const q=byPid[pid];
+          if(P._prods){ const i=P._prods.findIndex(p=>p.id===pid); if(i>=0) P._prods[i]={...P._prods[i],quantity:Number(P._prods[i].quantity)-q,total_sold:Number(P._prods[i].total_sold||0)+q}; }
+          if(P._stProds){ const i=P._stProds.findIndex(p=>p.id===pid); if(i>=0) P._stProds[i]={...P._stProds[i],quantity:Number(P._stProds[i].quantity)-q}; }
+        });
+        M.close(); T.warn('📡 Offline — sale saved on this device. It will sync when you reconnect.'); P.sales(); return;
+      }
+
+      await SB.insert('sales',rows);
+      for(const pid of Object.keys(byPid)){
+        const p=fresh[pid], q=byPid[pid], nq=Number(p.quantity)-q;
+        await SB.update('products',`id=eq.${pid}`,{quantity:nq,total_sold:Number(p.total_sold||0)+q});
+        if(nq<=Number(p.low_alert||5)) SBX.notify(`⚠ Low stock: ${p.name} now has only ${nq} units.`,'alert');
+      }
+      SBX.notify(`🛒 ${App.cu.name} sold ${lines.length>1?lines.length+' items':lines[0].qty+'× '+lines[0].name} for ${App.fmt(tot.total)} via ${pm}${cust?' to '+cust.name:''}`,'sale');
+      SBX.audit('sale.create','sale',{invoice:inv,total:tot.total,items:lines.length,method:pm,customer:custName||'Walk-in',discount:tot.disc},rows[0].id);
+      if(tot.disc>0) SBX.audit('sale.discount','sale',{invoice:inv,discount:tot.disc,of:tot.sub},rows[0].id);
+      lines.forEach(l=>{ if(l.list>0 && Math.abs(l.price-l.list)>0.009) SBX.audit('sale.price_override','sale',{invoice:inv,product:l.name,list:l.list,sold:l.price},rows[0].id); });
+      M.close(); T.ok(`Sale recorded — ${App.fmt(tot.total)}`);
+      setTimeout(()=>P.showReceiptModal(receipt),200);
+      P.sales();
+    }catch(e){
+      if(/fetch|network|Failed/i.test(e.message||'')){
+        T.warn('Connection issue — please check your internet and try again.');
+      } else T.err('Error: '+e.message);
+      reset();
+    }
+  },
+
+  // ─── RECEIPTS (multi-line) ───
+  showReceiptModal(sale){
+    const lines=(sale.lines||[]).map(l=>`<div class="fb" style="font-size:13px;padding:2px 0"><span>${SBX.esc(l.name)} × ${l.qty}</span><span>${App.fmt(l.total)}</span></div>`).join('');
+    M.open(sale.isReturn?'Return Recorded':'Sale Complete',`
+      <div class="receipt-panel">
+        <div class="receipt-prod">${sale.lines&&sale.lines.length>1?sale.lines.length+' items':SBX.esc(sale.product_name)+' &times; '+sale.quantity}</div>
+        <div class="receipt-amt">${App.fmt(sale.total)}</div>
+        <div style="font-size:12px;opacity:.8">${SBX.esc(sale.payment_method)} &nbsp;|&nbsp; ${SBX.esc(sale.customer||'Walk-in')}${sale.discount>0?' &nbsp;|&nbsp; Discount '+App.fmt(sale.discount):''}</div>
+        <div class="receipt-id">Ref: ${SBX.esc(SBX.invRef(sale))}</div>
+      </div>
+      ${sale.lines&&sale.lines.length>1?`<div class="card" style="padding:8px 12px;margin-bottom:12px">${lines}</div>`:''}
+      ${sale.payment_method==='Credit'&&!sale.isReturn?`<div class="alert a-warn sm">⏳ On credit — ${App.fmt(sale.total)} is now owed by ${SBX.esc(sale.customer||'the customer')}.</div>`:''}
+      <p class="muted sm mb">Send a receipt to the customer:</p>
+      <div class="receipt-actions">
+        <div class="receipt-btn wa" onclick="P.showWaInput()"><div class="rb-icon">💬</div><span>WhatsApp</span></div>
+        <div class="receipt-btn" onclick="P.showEmailInput()"><div class="rb-icon">📧</div><span>Email PDF</span></div>
+        <div class="receipt-btn" onclick="P.downloadReceiptPDF('${sale.id}')"><div class="rb-icon">⬇</div><span>Download PDF</span></div>
+        <div class="receipt-btn" onclick="P.printInv('${sale.id}')"><div class="rb-icon">🖨</div><span>Print</span></div>
+      </div>
+      <div id="waInput" class="hidden" style="margin-top:10px">
+        <div class="alert a-info sm" style="margin-bottom:10px;font-size:12px">WhatsApp will open with a text receipt. To send a PDF, use <b>Download PDF</b> and attach it manually — WhatsApp links cannot send files directly.</div>
+        <div class="fg"><label>Customer WhatsApp Number</label><input type="tel" id="waPhone" placeholder="e.g. 0712 345 678" value="${SBX.esc((P._custs||[]).find(c=>c.name===sale.customer)?.phone||'')}"/></div>
+        <button class="btn btn-p btn-full" onclick="P.doSendWhatsApp('${sale.id}')">💬 Open WhatsApp</button>
+      </div>
+      <div id="emailInput" class="hidden" style="margin-top:10px">
+        <div class="fg"><label>Customer Email Address</label><input type="email" id="custEmail" placeholder="e.g. customer@gmail.com"/><small>Sends an HTML receipt via EmailJS. Configure EmailJS in Settings → Email Receipts.</small></div>
+        <button class="btn btn-p btn-full" onclick="P.doSendEmail('${sale.id}')">📧 Send Email Receipt</button>
+      </div>`,
+      [{lbl:'Done — No Receipt',cls:'btn-o',fn:'M.close()'}]);
+  },
+
+  buildReceiptText(sale,biz){
+    const cur=biz.currency||'KSh', line='─'.repeat(30);
+    const items=(sale.lines||[{name:sale.product_name,qty:sale.quantity,unit:sale.unit_price,total:sale.total}]).map(l=>`${l.name}\n${l.qty} x ${cur} ${Number(l.unit).toFixed(2)} = ${cur} ${Number(l.total).toFixed(2)}`);
+    const parts=[ '*'+(biz.name||'Smart Books')+'*', biz.address||'', biz.phone?'Tel: '+biz.phone:'', '', sale.isReturn?'REFUND / RETURN':'RECEIPT', line,
+      'Invoice #: '+SBX.invRef(sale), 'Date: '+new Date(sale.created_at).toLocaleString('en-KE'), line, ...items, line ];
+    if(sale.discount>0) parts.push('Discount: -'+cur+' '+Number(sale.discount).toFixed(2));
+    parts.push('*TOTAL: '+cur+' '+Number(sale.total).toFixed(2)+'*');
+    parts.push(sale.payment_method==='Credit'&&!sale.isReturn?'ON CREDIT — amount due: '+cur+' '+Number(sale.total).toFixed(2):'Payment: '+sale.payment_method);
+    parts.push('Served by: '+sale.sold_by, line, 'Thank you for your business! / Asante!');
+    return parts.filter(p=>p!=='').join('\n');
+  },
+  buildReceiptHtml(sale,biz){
+    const cur=biz.currency||'KSh';
+    const rows=(sale.lines||[{name:sale.product_name,qty:sale.quantity,unit:sale.unit_price,total:sale.total}]).map(l=>
+      `<tr style="border-bottom:1px solid #eee"><td style="padding:8px 0;font-size:14px"><strong>${SBX.esc(l.name)}</strong><br><span style="font-size:12px;color:#666">${l.qty} x ${cur} ${Number(l.unit).toFixed(2)}</span></td><td style="text-align:right;font-size:14px">${cur} ${Number(l.total).toFixed(2)}</td></tr>`).join('');
+    return '<div style="font-family:Arial,sans-serif;max-width:380px;margin:0 auto;padding:20px;border:1px solid #ddd;border-radius:12px">'+
+      '<div style="text-align:center;border-bottom:2px solid #1b4332;padding-bottom:14px;margin-bottom:14px"><div style="font-size:20px;font-weight:700;color:#1b4332">'+SBX.esc(biz.name||'Smart Books')+'</div>'+
+      (biz.address?'<div style="font-size:12px;color:#666;margin-top:4px">'+SBX.esc(biz.address)+'</div>':'')+(biz.phone?'<div style="font-size:12px;color:#666">Tel: '+SBX.esc(biz.phone)+'</div>':'')+'</div>'+
+      '<div style="text-align:center;margin-bottom:14px"><div style="font-size:11px;color:#999;text-transform:uppercase;letter-spacing:.08em">'+(sale.isReturn?'Refund / Return':'Receipt')+'</div><div style="font-size:11px;color:#999;margin-top:2px">Invoice # '+SBX.esc(SBX.invRef(sale))+'</div><div style="font-size:11px;color:#999">'+new Date(sale.created_at).toLocaleString('en-KE')+'</div></div>'+
+      '<table style="width:100%;border-collapse:collapse;margin-bottom:14px">'+rows+'</table>'+
+      (sale.discount>0?'<div style="text-align:right;font-size:13px;color:#b91c1c;margin-bottom:8px">Discount: -'+cur+' '+Number(sale.discount).toFixed(2)+'</div>':'')+
+      '<div style="background:#1b4332;color:#fff;border-radius:8px;padding:12px;text-align:center;margin-bottom:14px"><div style="font-size:12px;opacity:.8">TOTAL AMOUNT</div><div style="font-size:24px;font-weight:700">'+cur+' '+Number(sale.total).toFixed(2)+'</div><div style="font-size:12px;opacity:.8;margin-top:4px">'+SBX.esc(sale.payment_method==='Credit'&&!sale.isReturn?'ON CREDIT — amount due':sale.payment_method)+'</div></div>'+
+      '<div style="font-size:12px;color:#666;text-align:center">Served by: '+SBX.esc(sale.sold_by)+'</div><div style="text-align:center;margin-top:14px;font-size:12px;color:#999">Thank you for your business!</div></div>';
+  },
+  doSendWhatsApp(){
+    const phone=(SBX.$('waPhone')?.value||'').trim().replace(/\s/g,'');
+    if(!phone||phone.length<9) return T.err('Enter a valid phone number.');
+    const sale=P._lastSale; if(!sale) return T.err('Sale data not found.');
+    SBX.wa(phone,P.buildReceiptText(sale,SBX.biz()));
+    T.ok('WhatsApp opened — send the receipt!'); SBX.$('waInput')?.classList.add('hidden');
+  },
+  async downloadReceiptPDF(saleId){
+    const sale=await SBX.saleGroup(saleId); if(!sale){ T.err('Sale data not found.'); return; }
+    const biz=SBX.biz(), cur=biz.currency||'KSh';
+    const rows=sale.lines.map(l=>`<div class="row"><span>${SBX.esc(l.name)}<br><small style="color:#5c584f">${l.qty} × ${cur} ${l.unit.toFixed(2)}</small></span><span>${cur} ${l.total.toFixed(2)}</span></div>`).join('');
+    const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Receipt</title><style>
+      *{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',Arial,sans-serif;background:#fff;color:#1c1a16;padding:28px;max-width:360px;margin:0 auto}
+      .hd{text-align:center;border-bottom:2px solid #1b4332;padding-bottom:12px;margin-bottom:14px}.bn{font-size:17px;font-weight:700;color:#1b4332}.bd{font-size:10px;color:#5c584f;margin-top:3px;line-height:1.7}
+      .inv{font-size:20px;font-weight:700;color:#b5650a;text-transform:uppercase;letter-spacing:2px}.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ebe7de;font-size:12px}
+      .tot{display:flex;justify-content:space-between;padding:9px 0;font-size:15px;font-weight:700;border-top:2px solid #1b4332;margin-top:8px;color:#1b4332}
+      .badge{display:inline-block;background:#e8f0eb;color:#1b4332;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:600}.ft{margin-top:18px;text-align:center;font-size:10px;color:#8c8880;border-top:1px solid #ebe7de;padding-top:12px;line-height:1.7}
+      @media print{body{padding:10px}@page{margin:.4cm;size:80mm auto}}</style></head><body>
+      <div class="hd"><div class="bn">${SBX.esc(biz.name||'Smart Books')}</div><div class="bd">${biz.address?SBX.esc(biz.address)+'<br>':''}${biz.phone?'Tel: '+SBX.esc(biz.phone):''}${biz.kra?'<br>KRA: '+SBX.esc(biz.kra):''}</div></div>
+      <div style="text-align:center;margin-bottom:12px"><div class="inv">${sale.isReturn?'Refund':'Receipt'}</div><div style="font-size:10px;color:#5c584f">No: ${SBX.esc(SBX.invRef(sale))}</div>
+      <div style="font-size:10px;color:#5c584f">${new Date(sale.created_at||Date.now()).toLocaleString('en-KE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}</div></div>
+      <div class="row"><span style="color:#5c584f">Customer</span><span>${SBX.esc(sale.customer||'Walk-in')}</span></div>${rows}
+      ${sale.discount>0?`<div class="row"><span style="color:#b91c1c">Discount</span><span style="color:#b91c1c">- ${cur} ${sale.discount.toFixed(2)}</span></div>`:''}
+      <div class="tot"><span>TOTAL</span><span>${cur} ${sale.total.toFixed(2)}</span></div>
+      <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;color:#5c584f">Payment:</span><span class="badge">${SBX.esc(sale.payment_method==='Credit'&&!sale.isReturn?'ON CREDIT — DUE':sale.payment_method)}</span></div>
+      <div style="margin-top:5px;font-size:11px;color:#5c584f">Served by: ${SBX.esc(sale.sold_by)}</div>
+      <div class="ft">Thank you for your business! / Asante!<br>${SBX.esc(biz.name||'')}${biz.phone?' — '+SBX.esc(biz.phone):''}</div></body></html>`;
+    const w=window.open('','_blank','width=420,height=650'); if(!w){ T.err('Please allow popups to download PDF.'); return; }
+    w.document.write(html); w.document.close(); T.ok('Receipt opened — choose Save as PDF in the print dialog.');
+  },
+  async printInv(saleId){
+    const sale=await SBX.saleGroup(saleId); if(!sale){ T.err('Sale not found.'); return; }
+    const b=SBX.biz(), cur=b.currency||'KSh';
+    const rows=sale.lines.map(l=>`<tr><td>${SBX.esc(l.name)}</td><td style="text-align:center">${l.qty}</td><td style="text-align:right">${cur} ${l.unit.toFixed(2)}</td><td style="text-align:right"><strong>${cur} ${l.total.toFixed(2)}</strong></td></tr>`).join('');
+    const sub=SBX.r2(sale.total+sale.discount);
+    const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${sale.isReturn?'Credit note':'Invoice'}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',Arial,sans-serif;background:#fff;color:#1c1a16;padding:40px;max-width:660px;margin:0 auto}.hd{display:flex;justify-content:space-between;margin-bottom:34px;padding-bottom:16px;border-bottom:3px solid #1b4332}.bn{font-size:24px;font-weight:700;color:#1b4332}.bd{font-size:11px;color:#5c584f;margin-top:5px;line-height:1.8}.il h2{font-size:26px;color:#b5650a;letter-spacing:2px;text-transform:uppercase;text-align:right}.il p{font-size:12px;color:#5c584f;text-align:right;margin-top:3px}.sec{margin-bottom:22px}.sl{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#8c8880;margin-bottom:6px;font-weight:600}.cb{background:#f4f1ec;border-radius:7px;padding:12px 15px;font-size:13px}table{width:100%;border-collapse:collapse}thead tr{background:#1b4332;color:#fff}th{padding:9px 12px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em}td{padding:10px 12px;border-bottom:1px solid #ebe7de;font-size:13px}.tot{float:right;width:250px;margin-top:14px}.tot td{padding:5px 0;border:none;font-size:13px}.tf{font-size:17px;font-weight:700;color:#1b4332;border-top:2px solid #1b4332;padding-top:7px!important}.pb{display:inline-block;background:#e8f0eb;color:#1b4332;padding:3px 11px;border-radius:99px;font-size:11px;font-weight:600}.ft{margin-top:42px;padding-top:14px;border-top:1px solid #ebe7de;text-align:center;font-size:11px;color:#8c8880}.cf::after{content:'';display:table;clear:both}@media print{body{padding:16px}@page{margin:1cm;size:A4}}</style></head><body>
+    <div class="hd"><div><div class="bn">${SBX.esc(b.name||'Business')}</div><div class="bd">${b.address?SBX.esc(b.address)+'<br>':''}${b.phone?'Tel: '+SBX.esc(b.phone)+'<br>':''}${b.kra?'KRA PIN: '+SBX.esc(b.kra):''}</div></div>
+    <div class="il"><h2>${sale.isReturn?'Credit Note':'Invoice'}</h2><p>${SBX.esc(SBX.invRef(sale))}</p><p>${new Date(sale.created_at).toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'})}</p><p>${new Date(sale.created_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})}</p></div></div>
+    <div class="sec"><div class="sl">${sale.isReturn?'Refunded To':'Bill To'}</div><div class="cb"><strong>${SBX.esc(sale.customer||'Walk-in Customer')}</strong></div></div>
+    <table><thead><tr><th>Description</th><th style="text-align:center">Qty</th><th style="text-align:right">Unit Price</th><th style="text-align:right">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="cf"><table class="tot"><tr><td>Subtotal</td><td style="text-align:right">${cur} ${sub.toFixed(2)}</td></tr>${sale.discount>0?`<tr><td style="color:#b91c1c">Discount</td><td style="text-align:right;color:#b91c1c">- ${cur} ${sale.discount.toFixed(2)}</td></tr>`:''}<tr><td class="tf">TOTAL</td><td class="tf" style="text-align:right">${cur} ${sale.total.toFixed(2)}</td></tr></table></div>
+    <div style="margin-top:28px"><div class="sl">Payment</div><div>Method: <span class="pb">${SBX.esc(sale.payment_method==='Credit'&&!sale.isReturn?'On credit — payment due':sale.payment_method)}</span></div>${sale.notes?`<div style="margin-top:6px;font-size:12px;color:#5c584f">${SBX.esc(sale.notes)}</div>`:''}<div style="margin-top:6px;font-size:12px;color:#5c584f">Served by: ${SBX.esc(sale.sold_by)}</div></div>
+    <div class="ft">Thank you for your business! / Asante!<br>${SBX.esc(b.name||'')}${b.phone?' — '+SBX.esc(b.phone):''}${b.address?' — '+SBX.esc(b.address):''}</div></body></html>`;
+    const w=window.open('','_blank','width=700,height=880');
+    if(w){ w.document.write(html); w.document.close(); w.addEventListener('load',()=>w.print()); setTimeout(()=>{ try{ w.print(); }catch(e){} },600); }
+    else T.err('Please allow popups to print.');
+  },
+
+  // ─── SALES TABLE ───
+  renderSalesTbl(){
+    const role=App.cu.role, canVoid=role==='owner', canReturn=(role==='owner'||role==='manager');
+    let s=[...(P._sales||[])];
+    if(P._sf.txt){ const t=P._sf.txt.toLowerCase(); s=s.filter(x=>(x.product_name||'').toLowerCase().includes(t)||(x.sold_by||'').toLowerCase().includes(t)||(x.customer||'').toLowerCase().includes(t)||String(x.invoice_number||'').toLowerCase().includes(t)); }
+    if(P._sf.pm) s=s.filter(x=>x.payment_method===P._sf.pm);
+    if(P._sf.dt){ const now=new Date(); s=s.filter(x=>{ const d=new Date(x.created_at); if(P._sf.dt==='today') return d.toDateString()===now.toDateString(); if(P._sf.dt==='week'){ const w=new Date(now); w.setDate(now.getDate()-7); return d>=w; } if(P._sf.dt==='month') return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear(); return true; }); }
+    const el=SBX.$('salesTbl'); if(!el) return;
+    if(!s.length){ el.innerHTML='<div class="empty"><div class="ei">🛒</div><p>No sales found.</p></div>'; return; }
+    el.innerHTML=`<table><thead><tr><th>Invoice</th><th>Product</th><th>Qty</th><th>Unit Price</th><th>Total</th><th>Payment</th><th>Customer</th><th>Sold By</th><th>Date/Time</th><th>Actions</th></tr></thead><tbody>
+      ${s.map(x=>{ const ret=Number(x.quantity)<0, d=SBX.n(x.discount);
+        return `<tr${ret?' style="background:var(--red-pale)"':''}>
+        <td class="mono" style="font-weight:600;color:var(--green)">#${SBX.esc(SBX.invRef(x))}</td>
+        <td><strong>${SBX.esc(x.product_name)}</strong>${ret?' <span class="bdg bdg-red">Return</span>':''}${d>0?` <span class="bdg bdg-warn">−${App.fmt(d)}</span>`:''}</td>
+        <td>${x.quantity}</td><td>${App.fmt(x.unit_price)}</td><td><strong>${App.fmt(x.total)}</strong></td>
+        <td><span class="bdg ${x.payment_method==='Credit'?'bdg-warn':'bdg-info'}">${App.payIco(x.payment_method)} ${SBX.esc(x.payment_method)}</span></td>
+        <td>${SBX.esc(x.customer||'Walk-in')}</td><td>${SBX.esc(x.sold_by)}</td><td>${App.fmtDT(x.created_at)}</td>
+        <td style="white-space:nowrap"><button class="btn btn-o btn-sm" title="Print" onclick="P.printInv('${x.id}')">🖨</button>
+          ${canReturn&&!ret?`<button class="btn btn-o btn-sm" title="Customer returned items" onclick="P.returnSale('${x.id}')">↩ Return</button>`:''}
+          ${canVoid&&!ret?`<button class="btn btn-d btn-sm" onclick="P.delSale('${x.id}')">Void</button>`:''}</td></tr>`; }).join('')}
+    </tbody></table>`;
+  },
+
+  // ─── RETURNS ───
+  _retRows(inv){ return (P._sales||[]).filter(x=>Number(x.quantity)<0 && String(x.notes||'').startsWith(`RETURN of #${inv} `)); },
+  returnSale(id){
+    if(!SBX.isStaff()) return T.err('Only the owner or a manager can process returns.');
+    const row=(P._sales||[]).find(x=>x.id===id); if(!row||Number(row.quantity)<0) return;
+    const inv=SBX.invRef(row);
+    const lines=(P._sales||[]).filter(x=>SBX.invRef(x)===inv && Number(x.quantity)>0);
+    const rets=P._retRows(inv);
+    const ctx={inv,row,lines:lines.map(l=>{ const done=rets.filter(r=>r.product_id===l.product_id).reduce((a,r)=>a-Number(r.quantity),0); return {l,remaining:Number(l.quantity)-done}; })};
+    if(!ctx.lines.some(x=>x.remaining>0)) return T.warn('Everything on this invoice has already been returned.');
+    P._ret=ctx;
+    const credit=row.payment_method==='Credit';
+    M.open(`Return items — invoice #${SBX.esc(inv)}`,`
+      <div class="alert a-info sm">Choose how many of each item came back. The refund is recorded as a negative sale, so your reports stay correct.</div>
+      ${ctx.lines.map((x,i)=>`<div class="sbx-line"><div style="flex:1;min-width:0"><strong>${SBX.esc(x.l.product_name)}</strong><div class="sm muted">Bought ${x.l.quantity} · returnable ${x.remaining} · ${App.fmt(Number(x.l.total)/Number(x.l.quantity))} each</div></div>
+        <input type="number" id="rq_${i}" min="0" max="${x.remaining}" value="0" style="width:80px" ${x.remaining<=0?'disabled':''}/></div>`).join('')}
+      <div class="g2" style="margin-top:12px">
+        <div class="fg"><label>Refund</label><select id="rpm">${credit?'<option value="Credit">Reduce what the customer owes</option>':['Cash','Mpesa','Bank','Cheque'].map(m=>`<option>${m}</option>`).join('')}</select></div>
+        <div class="fg"><label>Reason *</label><input type="text" id="rrs" placeholder="e.g. damaged, wrong item"/></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="rrestock" checked style="width:auto"/> Put the items back in stock (untick if damaged)</label>`,
+      [{lbl:'Cancel',cls:'btn-o',fn:'M.close()'},{lbl:'Record return',cls:'btn-p',fn:'P.saveReturn()'}]);
+  },
+  async saveReturn(){
+    const ctx=P._ret; if(!ctx) return;
+    const items=ctx.lines.map((x,i)=>({x,q:parseInt(SBX.$('rq_'+i)?.value)||0})).filter(i=>i.q>0);
+    if(!items.length) return T.err('Enter how many items are being returned.');
+    for(const i of items){ if(i.q>i.x.remaining) return T.err(`You can return at most ${i.x.remaining} of ${i.x.l.product_name}.`); }
+    const reason=(SBX.$('rrs').value||'').trim(); if(!reason) return T.err('Enter a reason for the return.');
+    const method=SBX.$('rpm').value, restock=SBX.$('rrestock').checked;
+    const btn=document.querySelector('#mFt .btn-p'); if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
+    try{
+      const k=new Set(P._retRows(ctx.inv).map(r=>r.invoice_number)).size+1;
+      const rInv='R-'+ctx.inv+(k>1?'-'+k:''), now=new Date().toISOString();
+      const rows=items.map(({x,q})=>{
+        const unitNet=Number(x.l.total)/Number(x.l.quantity), unitDisc=SBX.n(x.l.discount)/Number(x.l.quantity);
+        const r={id:SB.genId('S'),invoice_number:rInv,product_id:x.l.product_id,product_name:x.l.product_name,quantity:-q,unit_price:x.l.unit_price,total:-SBX.r2(unitNet*q),
+          payment_method:method,customer:x.l.customer||'Walk-in',notes:`RETURN of #${ctx.inv} — ${reason}`,sold_by:App.cu.name,sold_by_id:App.cu.id,created_at:now};
+        if(SBX.has.salesCols){ r.customer_id=x.l.customer_id||null; r.discount=-SBX.r2(unitDisc*q); r.unit_cost=x.l.unit_cost==null?null:x.l.unit_cost; }
+        return r;
+      });
+      await SB.insert('sales',rows);
+      if(restock){
+        for(const {x,q} of items){
+          const p=await SBX.fetchOne('products',x.l.product_id);
+          if(p) await SB.update('products',`id=eq.${p.id}`,{quantity:Number(p.quantity)+q,total_sold:Math.max(0,Number(p.total_sold||0)-q)});
+        }
+      }
+      const total=SBX.r2(rows.reduce((s,r)=>s+r.total,0));
+      SBX.audit('sale.return','sale',{invoice:ctx.inv,refund:Math.abs(total),method,reason,restocked:restock,items:items.map(i=>`${i.q}× ${i.x.l.product_name}`)},rows[0].id);
+      SBX.notify(`↩ ${App.cu.name} recorded a return on #${ctx.inv}: ${App.fmt(Math.abs(total))} (${reason})`,'alert');
+      M.close(); T.ok(`Return recorded — ${App.fmt(Math.abs(total))} refunded`);
+      P._lastSale=SBX.receiptFrom(rows); setTimeout(()=>P.showReceiptModal(P._lastSale),200);
+      P.sales();
+    }catch(e){ T.err('Error: '+e.message); if(btn){ btn.disabled=false; btn.textContent='Record return'; } }
+  },
+
+  // ─── VOID (owner only, with reason + stock restore + audit snapshot) ───
+  delSale(id){
+    if(App.cu.role!=='owner') return T.err('Only the owner can void a sale.');
+    const row=(P._sales||[]).find(x=>x.id===id); if(!row) return;
+    const inv=SBX.invRef(row);
+    const rows=(P._sales||[]).filter(x=>SBX.invRef(x)===inv && Number(x.quantity)>0);
+    if(P._retRows(inv).length){
+      return M.open('Cannot void this sale',`<div class="alert a-warn">Invoice #${SBX.esc(inv)} already has returns recorded against it, so it can’t be voided. Your accountant can adjust it if needed.</div>`,[{lbl:'OK',cls:'btn-p',fn:'M.close()'}]);
+    }
+    P._void={id,inv,rows};
+    M.open(`Void invoice #${SBX.esc(inv)}`,`
+      <div class="alert a-err sm"><strong>This permanently removes the sale</strong> and is recorded in the audit log.</div>
+      ${rows.map(r=>`<div class="fb sm" style="padding:3px 0"><span>${SBX.esc(r.product_name)} × ${r.quantity}</span><span>${App.fmt(r.total)}</span></div>`).join('')}
+      <div class="fg" style="margin-top:12px"><label>Reason *</label><input type="text" id="vreason" placeholder="e.g. entered by mistake"/></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="vrestock" checked style="width:auto"/> Put the items back in stock</label>`,
+      [{lbl:'Cancel',cls:'btn-o',fn:'M.close()'},{lbl:'Void sale',cls:'btn-d',fn:'P._doVoid()'}]);
+  },
+  async _doVoid(){
+    const v=P._void; if(!v) return;
+    const reason=(SBX.$('vreason').value||'').trim(); if(!reason) return T.err('Enter a reason.');
+    const restock=SBX.$('vrestock').checked;
+    const btn=document.querySelector('#mFt .btn-d'); if(btn){ btn.disabled=true; btn.textContent='Voiding...'; }
+    try{
+      for(const r of v.rows){ await SB.delete('sales',`id=eq.${r.id}`); }
+      if(restock){
+        for(const r of v.rows){ const p=await SBX.fetchOne('products',r.product_id); if(p) await SB.update('products',`id=eq.${p.id}`,{quantity:Number(p.quantity)+Number(r.quantity),total_sold:Math.max(0,Number(p.total_sold||0)-Number(r.quantity))}); }
+      }
+      SBX.audit('sale.void','sale',{invoice:v.inv,reason,restocked:restock,total:SBX.r2(v.rows.reduce((s,r)=>s+SBX.n(r.total),0)),items:v.rows.map(r=>`${r.quantity}× ${r.product_name} @ ${r.unit_price}`),method:v.rows[0].payment_method,customer:v.rows[0].customer,soldBy:v.rows[0].sold_by,soldAt:v.rows[0].created_at},v.id);
+      SBX.notify(`🗑 ${App.cu.name} voided invoice #${v.inv} (${reason})`,'alert');
+      M.close(); T.ok('Sale voided.'); P.sales();
+    }catch(e){ T.err('Error: '+e.message); if(btn){ btn.disabled=false; btn.textContent='Void sale'; } }
+  }
+});
+
+// ══════════════════════════════════════════════════════
+//  CUSTOMERS & CREDIT (who owes you)
+// ══════════════════════════════════════════════════════
+Object.assign(SBX, {
+  async loadLedgerData(){
+    const [customers,sales,payments]=await Promise.all([
+      SB.select('customers','active=eq.true','name.asc'),
+      SBX.selectAll('sales','payment_method=eq.Credit'),
+      SBX.selectAll('credit_payments')
+    ]);
+    return {customers,sales,payments};
+  },
+  // Balance-forward ledger per customer, with oldest-first (FIFO) ageing of unpaid invoices
+  buildLedger(customers,sales,payments){
+    const byId={}, byName={};
+    customers.forEach(c=>{ byId[c.id]=c; byName[String(c.name).toLowerCase()]=c; });
+    const L={};
+    const get=(c,name)=>{ const key=c?c.id:'n:'+Array.from(new TextEncoder().encode(String(name||'').toLowerCase())).map(b=>b.toString(16).padStart(2,'0')).join('');
+      if(!L[key]) L[key]={key,cust:c||null,id:c?c.id:null,name:c?c.name:(name||'Unknown'),phone:c?c.phone:'',credit_limit:c?SBX.n(c.credit_limit):0,entries:[]};
+      return L[key]; };
+    customers.forEach(c=>get(c));
+    sales.forEach(s=>{
+      if(s.payment_method!=='Credit') return;
+      let c=s.customer_id?byId[s.customer_id]:null; if(!c) c=byName[String(s.customer||'').toLowerCase()]||null;
+      const e=get(c,s.customer||'Unknown'); const ret=SBX.n(s.quantity)<0;
+      e.entries.push({date:s.created_at,type:ret?'return':'sale',ref:SBX.invRef(s),amount:SBX.n(s.total),desc:`${s.product_name} × ${Math.abs(SBX.n(s.quantity))}`});
+    });
+    payments.forEach(p=>{
+      let c=p.customer_id?byId[p.customer_id]:null; if(!c) c=byName[String(p.customer_name||'').toLowerCase()]||null;
+      const e=get(c,p.customer_name||'Unknown');
+      e.entries.push({date:p.created_at,type:'payment',ref:p.reference||'',amount:-SBX.n(p.amount),desc:`Payment (${p.method||'—'})`});
+    });
+    const out=Object.values(L).map(e=>{
+      e.entries.sort((a,b)=>new Date(a.date)-new Date(b.date));
+      let run=0; e.entries.forEach(x=>{ run=SBX.r2(run+x.amount); x.balance=run; });
+      e.balance=run;
+      const inv={}; let credits=0;
+      e.entries.forEach(x=>{ if(x.amount>0&&x.type==='sale'){ const i=inv[x.ref]||(inv[x.ref]={ref:x.ref,date:x.date,amount:0}); i.amount+=x.amount; } else if(x.amount<0) credits+=-x.amount; });
+      const list=Object.values(inv).sort((a,b)=>new Date(a.date)-new Date(b.date));
+      let left=credits; e.open=[];
+      list.forEach(i=>{ const used=Math.min(left,i.amount); left=SBX.r2(left-used); const rem=SBX.r2(i.amount-used); if(rem>0.009) e.open.push({ref:i.ref,date:i.date,remaining:rem,age:SBX.daysAgo(i.date)}); });
+      e.oldestAge=e.open.length?e.open[0].age:0;
+      e.overdue=SBX.r2(e.open.filter(o=>o.age>30).reduce((s,o)=>s+o.remaining,0));
+      const pays=e.entries.filter(x=>x.type==='payment'); e.lastPayment=pays.length?pays[pays.length-1].date:null;
+      return e;
+    });
+    return out.sort((a,b)=>b.balance-a.balance||String(a.name).localeCompare(String(b.name)));
+  },
+  async customerBalance(c){
+    const d=await SBX.loadLedgerData();
+    const e=SBX.buildLedger(d.customers,d.sales,d.payments).find(x=>x.id===c.id);
+    return e?e.balance:0;
+  },
+  async debtorsSummary(){
+    const d=await SBX.loadLedgerData(); const L=SBX.buildLedger(d.customers,d.sales,d.payments).filter(e=>e.balance>0.009);
+    return {total:SBX.r2(L.reduce((s,e)=>s+e.balance,0)),count:L.length,overdue:SBX.r2(L.reduce((s,e)=>s+e.overdue,0)),ledger:L};
+  },
+  payInfo(){
+    const b=SBX.biz();
+    if(b.mpesa_till) return `Till Number ${b.mpesa_till}`;
+    if(b.mpesa_paybill) return `Paybill ${b.mpesa_paybill}, Account ${b.mpesa_account||b.name||''}`;
+    if(b.mpesa_pochi||b.mpesa_phone) return `Pochi la Biashara / M-Pesa ${b.mpesa_pochi||b.mpesa_phone}`;
+    return b.phone?`M-Pesa/phone ${b.phone}`:'our usual payment method';
+  },
+  reminderText(e){
+    const b=SBX.biz(), amt=App.fmt(e.balance), nm=e.name, biz=b.name||'our shop', pay=SBX.payInfo();
+    return `Habari ${nm}, huu ni ukumbusho wa kirafiki kutoka ${biz}. Salio lako ni ${amt}${e.oldestAge>30?` (deni la zamani zaidi lina siku ${e.oldestAge})`:''}. Tafadhali lipa kupitia ${pay}. Asante!\n\nHello ${nm}, a friendly reminder from ${biz}: your balance is ${amt}. Please pay via ${pay}. Thank you!`;
+  }
+});
+
+Object.assign(P, {
+  _custFilter:'all', _custQ:'', _ledger:[],
+
+  async customers(){
+    if(!await SBX.guard(['customers','credit_payments'],'Customers')) return;
+    const mc=SBX.$('mc');
+    mc.innerHTML=`<div class="pg-hd"><div><h2>Customers</h2><p>Who owes you, and who is overdue</p></div>
+      <div class="pg-act"><button class="btn btn-p" onclick="P.custForm()">+ Add customer</button></div></div>
+      <div id="custKpis" class="sbx-kpis"></div>
+      <div class="sbx-chips" id="custChips"></div>
+      <div class="filter-bar"><input class="si" placeholder="Search name or phone..." oninput="P._custQ=this.value;P.renderCust()"/></div>
+      <div class="card"><div class="tw" id="custTbl"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div></div>`;
+    try{
+      const d=await SBX.loadLedgerData();
+      P._ledger=SBX.buildLedger(d.customers,d.sales,d.payments);
+      SBX._custList=d.customers;
+      P.renderCust();
+    }catch(e){ SBX.$('custTbl').innerHTML=`<div class="empty"><p>Error: ${SBX.esc(e.message)}</p></div>`; }
+  },
+  renderCust(){
+    const L=P._ledger||[]; const owing=L.filter(e=>e.balance>0.009);
+    const total=SBX.r2(owing.reduce((s,e)=>s+e.balance,0)), overdue=SBX.r2(owing.reduce((s,e)=>s+e.overdue,0));
+    SBX.$('custKpis').innerHTML=`
+      <div class="sbx-kpi"><div class="l">Total owed to you</div><div class="v">${App.fmt(total)}</div><div class="sm muted">${owing.length} customer${owing.length===1?'':'s'}</div></div>
+      <div class="sbx-kpi ${overdue>0?'bad':''}"><div class="l">Over 30 days old</div><div class="v">${App.fmt(overdue)}</div><div class="sm muted">${L.filter(e=>e.overdue>0).length} customer${L.filter(e=>e.overdue>0).length===1?'':'s'} to chase</div></div>
+      <div class="sbx-kpi"><div class="l">Customers on file</div><div class="v">${L.length}</div><div class="sm muted">${L.filter(e=>e.cust).length} saved</div></div>`;
+    const chips=[['all','All'],['owing','Owing'],['overdue','Overdue 30+ days']];
+    SBX.$('custChips').innerHTML=chips.map(([k,l])=>`<button class="sbx-chip ${P._custFilter===k?'on':''}" onclick="P._custFilter='${k}';P.renderCust()">${l}</button>`).join('');
+    let rows=[...L]; const q=P._custQ.toLowerCase();
+    if(P._custFilter==='owing') rows=rows.filter(e=>e.balance>0.009);
+    if(P._custFilter==='overdue') rows=rows.filter(e=>e.overdue>0);
+    if(q) rows=rows.filter(e=>String(e.name).toLowerCase().includes(q)||String(e.phone||'').includes(q));
+    const el=SBX.$('custTbl');
+    if(!rows.length){ el.innerHTML=`<div class="empty"><div class="ei">👤</div><p>${L.length?'No customers match this view.':'No customers yet. Add one, or sell on credit and they will appear here.'}</p></div>`; return; }
+    el.innerHTML=`<table><thead><tr><th>Customer</th><th style="text-align:right">Balance</th><th>Oldest unpaid</th><th>Last payment</th><th>Limit</th><th>Actions</th></tr></thead><tbody>
+      ${rows.map(e=>{ const k=SBX.esc(e.key); return `<tr>
+        <td><strong>${SBX.esc(e.name)}</strong>${e.phone?`<div class="sm muted">${SBX.esc(e.phone)}</div>`:''}${!e.cust?'<div class="sm muted">not saved as a customer</div>':''}</td>
+        <td style="text-align:right"><strong style="color:${e.balance>0.009?(e.overdue>0?'var(--red)':'var(--gold)'):e.balance<-0.009?'var(--green)':'inherit'}">${App.fmt(e.balance)}</strong>${e.balance<-0.009?'<div class="sm muted">in credit</div>':''}</td>
+        <td>${e.balance>0.009&&e.open.length?`<span class="bdg ${e.oldestAge>60?'bdg-red':e.oldestAge>30?'bdg-warn':'bdg-info'}">${e.oldestAge} days</span>`:'—'}</td>
+        <td>${e.lastPayment?App.fmtD(e.lastPayment):'—'}</td>
+        <td>${e.credit_limit>0?App.fmt(e.credit_limit):'—'}</td>
+        <td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-o btn-sm" onclick="P.custView('${k}')">View</button>
+          ${e.balance>0.009?`<button class="btn btn-p btn-sm" onclick="P.custPay('${k}')">Receive payment</button><button class="btn btn-g btn-sm" onclick="P.custRemind('${k}')">💬 Remind</button>`:''}</div></td></tr>`; }).join('')}
+    </tbody></table>`;
+  },
+  _led(key){ return (P._ledger||[]).find(e=>e.key===key); },
+
+  custView(key){
+    const e=P._led(key); if(!e) return;
+    const rows=[...e.entries].reverse();
+    M.open(SBX.esc(e.name),`
+      <div class="sbx-kpis" style="margin-bottom:10px">
+        <div class="sbx-kpi ${e.balance>0.009?(e.overdue>0?'bad':'warn'):''}"><div class="l">Balance owed</div><div class="v">${App.fmt(e.balance)}</div></div>
+        <div class="sbx-kpi"><div class="l">Oldest unpaid</div><div class="v">${e.balance>0.009&&e.open.length?e.oldestAge+' days':'—'}</div></div>
+      </div>
+      ${e.phone?`<div class="sm muted" style="margin-bottom:8px">📞 ${SBX.esc(e.phone)}${e.cust&&e.cust.address?' · '+SBX.esc(e.cust.address):''}</div>`:''}
+      <div class="tw" style="max-height:300px;overflow:auto"><table><thead><tr><th>Date</th><th>Details</th><th style="text-align:right">Amount</th><th style="text-align:right">Balance</th></tr></thead><tbody>
+      ${rows.length?rows.map(x=>`<tr><td>${App.fmtD(x.date)}</td><td>${x.type==='payment'?'💵 ':x.type==='return'?'↩ ':'🛒 '}${SBX.esc(x.type==='payment'?x.desc:'#'+x.ref+' · '+x.desc)}${x.type==='payment'&&x.ref?` <span class="muted sm">(${SBX.esc(x.ref)})</span>`:''}</td>
+        <td style="text-align:right;color:${x.amount<0?'var(--green)':'inherit'}">${x.amount<0?'−':''}${App.fmt(Math.abs(x.amount))}</td><td style="text-align:right">${App.fmt(x.balance)}</td></tr>`).join(''):'<tr><td colspan="4" class="muted" style="text-align:center">No credit activity yet.</td></tr>'}
+      </tbody></table></div>`,
+      [{lbl:'Close',cls:'btn-o',fn:'M.close()'},
+       ...(e.cust?[{lbl:'Edit',cls:'btn-o',fn:`P.custForm('${e.id}')`}]:[]),
+       {lbl:'🖨 Statement',cls:'btn-o',fn:`P.custStatement('${SBX.esc(key)}')`},
+       ...(e.balance>0.009?[{lbl:'💬 Remind',cls:'btn-g',fn:`P.custRemind('${SBX.esc(key)}')`},{lbl:'Receive payment',cls:'btn-p',fn:`P.custPay('${SBX.esc(key)}')`}]:[])]);
+  },
+
+  custForm(id){
+    const c=id?(SBX._custList||[]).find(x=>x.id===id):null;
+    M.open(c?'Edit customer':'Add customer',`
+      <div class="fg"><label>Name *</label><input type="text" id="cfn" value="${SBX.esc(c?.name||'')}"/></div>
+      <div class="g2"><div class="fg"><label>Phone <span class="lh">(for reminders)</span></label><input type="tel" id="cfp" value="${SBX.esc(c?.phone||'')}" placeholder="e.g. 0712 345 678"/></div>
+        <div class="fg"><label>Email</label><input type="email" id="cfe" value="${SBX.esc(c?.email||'')}"/></div></div>
+      <div class="fg"><label>Address / location</label><input type="text" id="cfa" value="${SBX.esc(c?.address||'')}"/></div>
+      <div class="fg"><label>Credit limit <span class="lh">(0 = no limit)</span></label><input type="number" id="cfl" min="0" step="1" value="${SBX.n(c?.credit_limit)}"/></div>
+      <div class="fg"><label>Notes</label><input type="text" id="cfo" value="${SBX.esc(c?.notes||'')}"/></div>`,
+      [{lbl:'Cancel',cls:'btn-o',fn:'M.close()'},{lbl:c?'Save':'Add customer',cls:'btn-p',fn:`P.saveCust('${id||''}')`}]);
+  },
+  async saveCust(id){
+    const name=(SBX.$('cfn').value||'').trim(); if(!name) return T.err('Name is required.');
+    const data={name,phone:(SBX.$('cfp').value||'').trim(),email:(SBX.$('cfe').value||'').trim(),address:(SBX.$('cfa').value||'').trim(),credit_limit:Math.max(0,SBX.n(SBX.$('cfl').value)),notes:(SBX.$('cfo').value||'').trim()};
+    try{
+      const all=await SB.select('customers','active=eq.true');
+      if(all.some(c=>c.id!==id && String(c.name).toLowerCase()===name.toLowerCase())) return T.err('A customer with this name already exists.');
+      if(id){ await SB.update('customers',`id=eq.${id}`,data); SBX.audit('customer.edit','customer',data,id); }
+      else{ const row={...data,id:SB.genId('C'),active:true,created_by:App.cu.name}; await SB.insert('customers',row); SBX.audit('customer.create','customer',data,row.id); }
+      SBX._custList=null; M.close(); T.ok(id?'Customer updated.':'Customer added.'); P.customers();
+    }catch(e){ T.err('Error: '+e.message); }
+  },
+
+  custPay(key){
+    const e=P._led(key); if(!e) return;
+    P._payFor=e;
+    M.open(`Payment from ${SBX.esc(e.name)}`,`
+      <div class="alert a-info sm">Balance owed: <strong>${App.fmt(e.balance)}</strong>. Payments clear the oldest invoices first.</div>
+      <div class="g2"><div class="fg"><label>Amount received *</label><input type="number" id="cpa" min="0" step="0.01" value="${Math.max(0,e.balance)}"/></div>
+        <div class="fg"><label>Method</label><select id="cpm"><option>Cash</option><option>Mpesa</option><option>Pochi</option><option>Bank</option><option>Cheque</option></select></div></div>
+      <div class="fg"><label>Reference <span class="lh">(M-Pesa code, cheque no.)</span></label><input type="text" id="cpr"/></div>
+      <div class="fg"><label>Note</label><input type="text" id="cpn"/></div>`,
+      [{lbl:'Cancel',cls:'btn-o',fn:'M.close()'},{lbl:'Save payment ✓',cls:'btn-p',fn:'P.saveCustPay()'}]);
+  },
+  async saveCustPay(){
+    const e=P._payFor; if(!e) return;
+    const amt=SBX.r2(SBX.n(SBX.$('cpa').value)); if(amt<=0) return T.err('Enter the amount received.');
+    if(amt>e.balance+0.009 && !await Confirm.show({title:'More than owed',msg:`${e.name} only owes ${App.fmt(Math.max(0,e.balance))}. Record ${App.fmt(amt)} anyway? The extra will show as credit on their account.`,okLabel:'Record it',okClass:'btn-p',ico:'💵'})) return;
+    const btn=document.querySelector('#mFt .btn-p'); if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
+    try{
+      const row={id:SB.genId('CP'),customer_id:e.id,customer_name:e.name,amount:amt,method:SBX.$('cpm').value,reference:(SBX.$('cpr').value||'').trim(),note:(SBX.$('cpn').value||'').trim(),received_by:App.cu.name,received_by_id:App.cu.id,created_at:new Date().toISOString()};
+      await SB.insert('credit_payments',row);
+      SBX.audit('payment.received','customer',{customer:e.name,amount:amt,method:row.method,reference:row.reference,balanceBefore:e.balance},e.id||'');
+      SBX.notify(`💵 ${App.cu.name} received ${App.fmt(amt)} from ${e.name} (${row.method})`,'sale');
+      const left=SBX.r2(e.balance-amt);
+      M.close(); T.ok(`Payment recorded — ${App.fmt(amt)}`);
+      const msg=`Asante ${e.name}! Tumepokea ${App.fmt(amt)} (${row.method}). ${left>0.009?`Salio lako sasa ni ${App.fmt(left)}.`:'Deni lako limelipwa kikamilifu.'}\n\nThank you ${e.name}! We received ${App.fmt(amt)} (${row.method}). ${left>0.009?`Your balance is now ${App.fmt(left)}.`:'Your account is fully paid.'} — ${SBX.biz().name||''}`;
+      P._payMsg={phone:e.phone,msg};
+      if(e.phone) M.open('Payment recorded',`<div class="receipt-panel"><div class="receipt-prod">${SBX.esc(e.name)}</div><div class="receipt-amt">${App.fmt(amt)}</div><div class="receipt-id">Balance now ${App.fmt(left)}</div></div><p class="muted sm">Send them a confirmation on WhatsApp?</p>`,
+        [{lbl:'No thanks',cls:'btn-o',fn:'M.close()'},{lbl:'💬 Send on WhatsApp',cls:'btn-g',fn:'P._sendPayMsg()'}]);
+      P.customers();
+    }catch(err){ T.err('Error: '+err.message); if(btn){ btn.disabled=false; btn.textContent='Save payment ✓'; } }
+  },
+  _sendPayMsg(){ const m=P._payMsg; if(m){ SBX.wa(m.phone,m.msg); M.close(); } },
+
+  custRemind(key){
+    const e=P._led(key); if(!e) return;
+    if(!e.phone){
+      return M.open('No phone number',`<div class="alert a-warn">Add ${SBX.esc(e.name)}’s phone number to send reminders.</div>${e.cust?'':'<p class="muted sm">This name came from a credit sale and isn’t saved as a customer yet. Add them with + Add customer using the same name.</p>'}`,
+        [{lbl:'Close',cls:'btn-o',fn:'M.close()'},...(e.cust?[{lbl:'Add phone',cls:'btn-p',fn:`P.custForm('${e.id}')`}]:[])]);
+    }
+    SBX.wa(e.phone,SBX.reminderText(e));
+    SBX.audit('customer.reminder','customer',{customer:e.name,balance:e.balance},e.id||'');
+    T.ok('WhatsApp opened with the reminder — press send.');
+  },
+  custStatement(key){
+    const e=P._led(key); if(!e) return; const b=SBX.biz(), cur=b.currency||'KSh';
+    const rows=e.entries.map(x=>`<tr><td>${new Date(x.date).toLocaleDateString('en-KE')}</td><td>${SBX.esc(x.type==='payment'?x.desc:'#'+x.ref+' · '+x.desc)}</td><td style="text-align:right">${x.amount>0?cur+' '+x.amount.toFixed(2):''}</td><td style="text-align:right">${x.amount<0?cur+' '+(-x.amount).toFixed(2):''}</td><td style="text-align:right">${cur} ${x.balance.toFixed(2)}</td></tr>`).join('');
+    const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Statement</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',Arial,sans-serif;color:#1c1a16;padding:36px;max-width:720px;margin:0 auto}h1{font-size:22px;color:#1b4332}.m{font-size:12px;color:#5c584f;margin:4px 0 18px;line-height:1.7}table{width:100%;border-collapse:collapse}th{background:#1b4332;color:#fff;padding:8px 10px;font-size:11px;text-align:left}td{padding:8px 10px;border-bottom:1px solid #ebe7de;font-size:12px}.t{margin-top:16px;text-align:right;font-size:16px;font-weight:700;color:#1b4332}@media print{@page{margin:1cm}}</style></head><body>
+      <h1>${SBX.esc(b.name||'Statement')}</h1><div class="m">${b.address?SBX.esc(b.address)+'<br>':''}${b.phone?'Tel: '+SBX.esc(b.phone):''}${b.kra?' · KRA PIN: '+SBX.esc(b.kra):''}</div>
+      <h2 style="font-size:15px;margin-bottom:4px">Customer statement — ${SBX.esc(e.name)}</h2><div class="m">As at ${new Date().toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'})}</div>
+      <table><thead><tr><th>Date</th><th>Details</th><th style="text-align:right">Charged</th><th style="text-align:right">Paid / credited</th><th style="text-align:right">Balance</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No activity.</td></tr>'}</tbody></table>
+      <div class="t">Balance due: ${cur} ${e.balance.toFixed(2)}</div><div class="m" style="margin-top:14px">Pay via: ${SBX.esc(SBX.payInfo())}</div></body></html>`;
+    const w=window.open('','_blank','width=780,height=900'); if(!w) return T.err('Please allow popups to print.');
+    w.document.write(html); w.document.close(); setTimeout(()=>{ try{ w.print(); }catch(err){} },500);
+  }
+});
+
+// ══════════════════════════════════════════════════════
+//  SUPPLIER PAYABLES · RESTOCK ON CREDIT
+// ══════════════════════════════════════════════════════
+Object.assign(SBX, {
+  async payablesData(){
+    const [restocks,pays]=await Promise.all([SBX.selectAll('restocks','on_credit=eq.true'),SBX.selectAll('supplier_payments')]);
+    const S={}; const key=n=>String(n||'Unknown supplier').trim().toLowerCase();
+    const get=n=>S[key(n)]||(S[key(n)]={name:String(n||'Unknown supplier').trim(),entries:[]});
+    restocks.forEach(r=>get(r.supplier).entries.push({date:r.created_at,type:'purchase',amount:SBX.n(r.total_cost),desc:`${r.product_name} × ${r.quantity}`,due:r.due_date||null,id:r.id}));
+    pays.forEach(p=>get(p.supplier).entries.push({date:p.created_at,type:'payment',amount:-SBX.n(p.amount),desc:`Payment (${p.method||'—'})`,ref:p.reference||''}));
+    const today=SBX.todayKey();
+    return Object.values(S).map(s=>{
+      s.entries.sort((a,b)=>new Date(a.date)-new Date(b.date));
+      let run=0; s.entries.forEach(e=>{ run=SBX.r2(run+e.amount); e.balance=run; }); s.balance=run;
+      let credits=0; s.entries.forEach(e=>{ if(e.amount<0) credits+=-e.amount; });
+      s.open=[]; s.entries.filter(e=>e.type==='purchase').forEach(e=>{ const used=Math.min(credits,e.amount); credits=SBX.r2(credits-used); const rem=SBX.r2(e.amount-used); if(rem>0.009) s.open.push({date:e.date,due:e.due,remaining:rem,desc:e.desc,late:!!(e.due&&e.due<today)}); });
+      s.overdue=SBX.r2(s.open.filter(o=>o.late).reduce((a,o)=>a+o.remaining,0));
+      const dues=s.open.map(o=>o.due).filter(Boolean).sort(); s.nextDue=dues[0]||null;
+      return s;
+    }).sort((a,b)=>b.balance-a.balance);
+  },
+  async payablesSummary(){
+    const L=(await SBX.payablesData()).filter(s=>s.balance>0.009);
+    return {total:SBX.r2(L.reduce((a,s)=>a+s.balance,0)),count:L.length,overdue:SBX.r2(L.reduce((a,s)=>a+s.overdue,0)),list:L};
+  }
+});
+
+(function(){
+  const _nr=P.newRestock;
+  P.newRestock=async function(){
+    await _nr.apply(P,arguments);
+    try{
+      await SBX.probe(); if(!SBX.has.restockCols||!SBX.has.supplier_payments) return;
+      const body=SBX.$('mBody'); if(!body||!SBX.$('rp')||SBX.$('rpay')) return;
+      body.insertAdjacentHTML('beforeend',`<div class="g2"><div class="fg"><label>Payment to supplier</label><select id="rpay" onchange="SBX.$('rdueWrap').style.display=this.value==='credit'?'block':'none'"><option value="paid">Paid now</option><option value="credit">On credit (pay later)</option></select></div>
+        <div class="fg" id="rdueWrap" style="display:none"><label>Pay by</label><input type="date" id="rdue" value="${new Date(Date.now()+14*864e5).toISOString().slice(0,10)}"/></div></div>`);
+    }catch(e){}
+  };
+})();
+
+Object.assign(P, {
+  async saveRestock(){
+    const pid=SBX.$('rp').value, qty=parseInt(SBX.$('rq').value), cost=parseFloat(SBX.$('rc').value)||0;
+    if(!pid) return T.err('Select a product.'); if(!qty||qty<1) return T.err('Qty must be at least 1.');
+    const supplier=(SBX.$('rs').value||'').trim(); const onCredit=SBX.$('rpay')?.value==='credit';
+    if(onCredit&&!supplier) return T.err('Enter the supplier’s name for a purchase on credit.');
+    if(onCredit&&cost<=0) return T.err('Enter the cost per unit so we know how much you owe.');
+    let prod; try{ prod=(await SB.select('products',`id=eq.${pid}`))[0]; }catch(e){ return T.err('Could not verify product: '+e.message); }
+    if(!prod) return T.err('Product not found.');
+    const btn=document.querySelector('#mFt .btn-p'); if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
+    try{
+      const newQty=Number(prod.quantity)+qty;
+      const row={id:SB.genId('R'),product_id:pid,product_name:prod.name,quantity:qty,cost_per_unit:cost,total_cost:qty*cost,supplier,notes:(SBX.$('rn').value||'').trim(),recorded_by:App.cu.name};
+      if(SBX.has.restockCols){ row.on_credit=onCredit; row.due_date=onCredit?(SBX.$('rdue')?.value||null):null; }
+      await SB.insert('restocks',row);
+      await SB.update('products',`id=eq.${pid}`,{quantity:newQty});
+      SBX.notify(`📦 ${App.cu.name} restocked ${qty}× ${prod.name} → now ${newQty} in stock${onCredit?' (on credit from '+supplier+')':''}`,'restock');
+      SBX.audit('stock.restock','product',{product:prod.name,qty,cost,total:row.total_cost,supplier,onCredit,due:row.due_date||null},pid);
+      M.close(); T.ok(`✓ ${qty} units added to ${prod.name}. New stock: ${newQty}`); P.stock();
+    }catch(e){ T.err('Error: '+e.message); if(btn){ btn.disabled=false; btn.textContent='Add Stock ✓'; } }
+  },
+
+  _payb:[],
+  async payables(){
+    if(!await SBX.guard(['supplier_payments','restockCols'],'Payables')) return;
+    const mc=SBX.$('mc');
+    mc.innerHTML=`<div class="pg-hd"><div><h2>Payables</h2><p>What you owe your suppliers</p></div><div class="pg-act"><button class="btn btn-p" onclick="P.newRestock()">📦 Restock on credit</button></div></div>
+      <div id="pbKpis" class="sbx-kpis"></div><div class="card"><div class="tw" id="pbTbl"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div></div>`;
+    try{
+      P._payb=await SBX.payablesData();
+      const owing=P._payb.filter(s=>s.balance>0.009);
+      const total=SBX.r2(owing.reduce((a,s)=>a+s.balance,0)), over=SBX.r2(owing.reduce((a,s)=>a+s.overdue,0));
+      SBX.$('pbKpis').innerHTML=`<div class="sbx-kpi"><div class="l">Total you owe</div><div class="v">${App.fmt(total)}</div><div class="sm muted">${owing.length} supplier${owing.length===1?'':'s'}</div></div>
+        <div class="sbx-kpi ${over>0?'bad':''}"><div class="l">Overdue</div><div class="v">${App.fmt(over)}</div><div class="sm muted">past the due date</div></div>`;
+      SBX.$('pbTbl').innerHTML=P._payb.length?`<table><thead><tr><th>Supplier</th><th style="text-align:right">You owe</th><th>Next due</th><th>Overdue</th><th>Actions</th></tr></thead><tbody>
+        ${P._payb.map((s,i)=>`<tr><td><strong>${SBX.esc(s.name)}</strong></td><td style="text-align:right"><strong>${App.fmt(s.balance)}</strong></td>
+          <td>${s.balance>0.009&&s.nextDue?App.fmtD(s.nextDue):'—'}</td><td>${s.overdue>0?`<span class="bdg bdg-red">${App.fmt(s.overdue)}</span>`:'—'}</td>
+          <td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="P.pbView(${i})">View</button>${s.balance>0.009?` <button class="btn btn-p btn-sm" onclick="P.pbPay(${i})">Pay supplier</button>`:''}</td></tr>`).join('')}</tbody></table>`
+        :`<div class="empty"><div class="ei">🧾</div><p>Nothing owed. When you restock “on credit”, the amount shows up here.</p></div>`;
+    }catch(e){ SBX.$('pbTbl').innerHTML=`<div class="empty"><p>Error: ${SBX.esc(e.message)}</p></div>`; }
+  },
+  pbView(i){
+    const s=P._payb[i]; if(!s) return;
+    M.open(SBX.esc(s.name),`<div class="sbx-kpi" style="margin-bottom:10px"><div class="l">You owe</div><div class="v">${App.fmt(s.balance)}</div></div>
+      <div class="tw" style="max-height:300px;overflow:auto"><table><thead><tr><th>Date</th><th>Details</th><th>Due</th><th style="text-align:right">Amount</th><th style="text-align:right">Balance</th></tr></thead><tbody>
+      ${[...s.entries].reverse().map(e=>`<tr><td>${App.fmtD(e.date)}</td><td>${e.type==='payment'?'💵 ':'📦 '}${SBX.esc(e.desc)}</td><td>${e.due?App.fmtD(e.due):'—'}</td><td style="text-align:right;color:${e.amount<0?'var(--green)':'inherit'}">${e.amount<0?'−':''}${App.fmt(Math.abs(e.amount))}</td><td style="text-align:right">${App.fmt(e.balance)}</td></tr>`).join('')}</tbody></table></div>`,
+      [{lbl:'Close',cls:'btn-o',fn:'M.close()'},...(s.balance>0.009?[{lbl:'Pay supplier',cls:'btn-p',fn:`P.pbPay(${i})`}]:[])]);
+  },
+  pbPay(i){
+    const s=P._payb[i]; if(!s) return; P._pbFor=s;
+    M.open(`Pay ${SBX.esc(s.name)}`,`<div class="alert a-info sm">You owe <strong>${App.fmt(s.balance)}</strong>. Payments clear the oldest invoices first.</div>
+      <div class="g2"><div class="fg"><label>Amount paid *</label><input type="number" id="spa" min="0" step="0.01" value="${s.balance}"/></div>
+      <div class="fg"><label>Method</label><select id="spm"><option>Cash</option><option>Mpesa</option><option>Bank</option><option>Cheque</option></select></div></div>
+      <div class="fg"><label>Reference <span class="lh">(M-Pesa code, cheque no., supplier invoice/eTIMS no.)</span></label><input type="text" id="spr"/></div>
+      <div class="fg"><label>Note</label><input type="text" id="spn"/></div>`,
+      [{lbl:'Cancel',cls:'btn-o',fn:'M.close()'},{lbl:'Save payment ✓',cls:'btn-p',fn:'P.savePbPay()'}]);
+  },
+  async savePbPay(){
+    const s=P._pbFor; if(!s) return; const amt=SBX.r2(SBX.n(SBX.$('spa').value));
+    if(amt<=0) return T.err('Enter the amount paid.');
+    if(amt>s.balance+0.009) return T.err(`You only owe ${App.fmt(s.balance)}.`);
+    const btn=document.querySelector('#mFt .btn-p'); if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
+    try{
+      const row={id:SB.genId('SP'),supplier:s.name,amount:amt,method:SBX.$('spm').value,reference:(SBX.$('spr').value||'').trim(),note:(SBX.$('spn').value||'').trim(),paid_by:App.cu.name,created_at:new Date().toISOString()};
+      await SB.insert('supplier_payments',row);
+      SBX.audit('payment.supplier','supplier',{supplier:s.name,amount:amt,method:row.method,reference:row.reference},row.id);
+      SBX.notify(`💸 ${App.cu.name} paid ${App.fmt(amt)} to ${s.name} (${row.method})`,'restock');
+      M.close(); T.ok(`Payment recorded — ${App.fmt(amt)}`); P.payables();
+    }catch(e){ T.err('Error: '+e.message); if(btn){ btn.disabled=false; btn.textContent='Save payment ✓'; } }
+  }
+});
+
+// ══════════════════════════════════════════════════════
+//  TILL CLOSE (end-of-shift cash count)
+// ══════════════════════════════════════════════════════
+Object.assign(SBX, {
+  DENOMS:[1000,500,200,100,50,40,20,10,5,1],
+  async tillCalc(uid,dateKey){
+    const [sales,txns,pays,users]=await Promise.all([
+      SB.select('sales','','created_at.desc'),
+      SB.select('transactions','','created_at.desc').catch(()=>[]),
+      SBX.has.credit_payments?SB.select('credit_payments','','created_at.desc').catch(()=>[]):Promise.resolve([]),
+      App.cu.role==='sales'?Promise.resolve([App.cu]):SB.select('users','active=eq.true','name.asc').catch(()=>[App.cu])
+    ]);
+    const user=users.find(u=>u.id===uid)||App.cu;
+    const mine=sales.filter(s=>s.sold_by_id===uid&&SBX.dkey(s.created_at)===dateKey);
+    const sum=fn=>SBX.r2(mine.filter(fn).reduce((a,s)=>a+SBX.n(s.total),0));
+    const cashSales=sum(s=>s.payment_method==='Cash');
+    const cashPay=SBX.r2(pays.filter(p=>p.received_by_id===uid&&p.method==='Cash'&&SBX.dkey(p.created_at)===dateKey).reduce((a,p)=>a+SBX.n(p.amount),0));
+    const cashExp=SBX.r2(txns.filter(t=>t.type==='expense'&&t.payment_method==='Cash'&&t.recorded_by===user.name&&SBX.dkey(t.created_at)===dateKey).reduce((a,t)=>a+SBX.n(t.amount),0));
+    return {user,users,count:new Set(mine.map(s=>SBX.invRef(s))).size,cashSales,cashPay,cashExp,
+      mpesa:sum(s=>s.payment_method==='Mpesa'||s.payment_method==='Pochi'),card:sum(s=>s.payment_method==='Card'),
+      bank:sum(s=>s.payment_method==='Bank'||s.payment_method==='Cheque'),credit:sum(s=>s.payment_method==='Credit'),other:sum(s=>s.payment_method==='Other')};
+  }
+});
+Object.assign(P, {
+  _till:null,
+  async till(){
+    if(!await SBX.guard(['till_closes'],'Till Close')) return;
+    const mc=SBX.$('mc'); const staff=SBX.isStaff();
+    P._till={uid:App.cu.id,date:SBX.todayKey(),calc:null};
+    mc.innerHTML=`<div class="pg-hd"><div><h2>Till Close</h2><p>Count the cash at the end of a shift and compare it with what the books say</p></div></div>
+      <div class="card mb"><div class="g2">
+        ${staff?`<div class="fg"><label>Whose till?</label><select id="tcUser" onchange="P._tillLoad()"></select></div>`:`<div class="fg"><label>Till of</label><input type="text" value="${SBX.esc(App.cu.name)}" disabled/></div>`}
+        <div class="fg"><label>Shift date</label><input type="date" id="tcDate" value="${P._till.date}" max="${P._till.date}" onchange="P._tillLoad()"/></div>
+      </div><div id="tcBody"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div></div>
+      <div class="card"><div class="card-ttl">Recent closes</div><div class="tw" id="tcHist"></div></div>`;
+    await P._tillLoad(true); P._tillHist();
+  },
+  async _tillLoad(first){
+    const body=SBX.$('tcBody'); if(!body) return;
+    const uidSel=SBX.$('tcUser'); const uid=uidSel&&!first?uidSel.value:(P._till.uid);
+    const date=SBX.$('tcDate').value||SBX.todayKey(); P._till.uid=uid; P._till.date=date;
+    try{
+      const c=await SBX.tillCalc(uid,date); P._till.calc=c;
+      if(uidSel&&first){ uidSel.innerHTML=c.users.map(u=>`<option value="${u.id}" ${u.id===uid?'selected':''}>${SBX.esc(u.name)} (${SBX.esc(u.role)})</option>`).join(''); }
+      body.innerHTML=`
+        <div class="sbx-kpis">
+          <div class="sbx-kpi"><div class="l">Cash sales</div><div class="v">${App.fmt(c.cashSales)}</div><div class="sm muted">${c.count} sale${c.count===1?'':'s'} rung up</div></div>
+          <div class="sbx-kpi"><div class="l">M-Pesa / Pochi</div><div class="v">${App.fmt(c.mpesa)}</div></div>
+          <div class="sbx-kpi"><div class="l">Card / Bank</div><div class="v">${App.fmt(c.card+c.bank)}</div></div>
+          <div class="sbx-kpi"><div class="l">On credit</div><div class="v">${App.fmt(c.credit)}</div></div>
+        </div>
+        <div class="g2">
+          <div><div class="fg"><label>Opening float <span class="lh">(cash in the till at the start)</span></label><input type="number" id="tcFloat" min="0" step="0.01" value="0" oninput="P._tillCalc()"/></div>
+            <div class="fb sm" style="padding:4px 0"><span>+ Cash sales (net of refunds)</span><span>${App.fmt(c.cashSales)}</span></div>
+            <div class="fb sm" style="padding:4px 0"><span>+ Customer payments in cash</span><span>${App.fmt(c.cashPay)}</span></div>
+            <div class="fb sm" style="padding:4px 0"><span>− Cash expenses paid</span><span>${App.fmt(c.cashExp)}</span></div>
+            <div class="fb" style="padding:8px 0;border-top:2px solid var(--green);margin-top:6px"><span class="bold">Cash that should be in the till</span><strong id="tcExpected">${App.fmt(0)}</strong></div></div>
+          <div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:6px">Count the cash</label>
+            <div class="sbx-denoms">${SBX.DENOMS.map(d=>`<div><label class="sm muted">${d>=50&&d!==40?'Note':'Coin'} ${d}</label><input type="number" min="0" step="1" id="tcd_${d}" placeholder="0" oninput="P._tillCalc()"/></div>`).join('')}</div>
+            <div class="fg" style="margin-top:8px"><label>Or type the total counted <span class="lh">(overrides the count above)</span></label><input type="number" id="tcManual" min="0" step="0.01" oninput="P._tillCalc()"/></div></div>
+        </div>
+        <div id="tcResult" class="alert a-info" style="margin-top:10px"></div>
+        <div class="fg"><label>Notes <span class="lh">(optional — explain any difference)</span></label><input type="text" id="tcNotes"/></div>
+        <button class="btn btn-p" onclick="P.saveTill()">Close till ✓</button>`;
+      P._tillCalc();
+    }catch(e){ body.innerHTML=`<div class="empty"><p>Error: ${SBX.esc(e.message)}</p></div>`; }
+  },
+  _tillCounted(){
+    const man=SBX.$('tcManual')?.value; if(man!==''&&man!=null) return SBX.r2(SBX.n(man));
+    return SBX.r2(SBX.DENOMS.reduce((s,d)=>s+d*(parseInt(SBX.$('tcd_'+d)?.value)||0),0));
+  },
+  _tillCalc(){
+    const c=P._till?.calc; if(!c) return;
+    const exp=SBX.r2(SBX.n(SBX.$('tcFloat').value)+c.cashSales+c.cashPay-c.cashExp), got=P._tillCounted(), v=SBX.r2(got-exp);
+    SBX.$('tcExpected').textContent=App.fmt(exp);
+    const r=SBX.$('tcResult');
+    r.className='alert '+(Math.abs(v)<0.5?'a-ok':v<0?'a-err':'a-warn');
+    r.innerHTML=`Counted <strong>${App.fmt(got)}</strong> · should be <strong>${App.fmt(exp)}</strong> → ${Math.abs(v)<0.5?'<strong>✓ Balanced</strong>':v<0?`<strong>Short by ${App.fmt(-v)}</strong>`:`<strong>Over by ${App.fmt(v)}</strong>`}`;
+    P._till.exp=exp; P._till.got=got; P._till.var=v;
+  },
+  async saveTill(){
+    const t=P._till; if(!t||!t.calc) return;
+    const got=P._tillCounted(); if(got<=0 && !await Confirm.show({title:'Nothing counted',msg:'You have not entered any cash. Close the till with 0 counted?',okLabel:'Close till',okClass:'btn-p',ico:'🏧'})) return;
+    P._tillCalc();
+    try{
+      const c=t.calc, den={}; SBX.DENOMS.forEach(d=>{ const n=parseInt(SBX.$('tcd_'+d)?.value)||0; if(n) den[d]=n; });
+      const row={id:SB.genId('TC'),user_id:c.user.id,user_name:c.user.name,closed_by:App.cu.name,shift_date:t.date,opening_float:SBX.n(SBX.$('tcFloat').value),expected_cash:t.exp,counted_cash:t.got,variance:t.var,
+        mpesa_total:c.mpesa,card_total:c.card,bank_total:c.bank,credit_total:c.credit,notes:(SBX.$('tcNotes').value||'').trim(),denominations:JSON.stringify(den),created_at:new Date().toISOString()};
+      await SB.insert('till_closes',row);
+      SBX.audit('till.close','till',{user:c.user.name,date:t.date,expected:t.exp,counted:t.got,variance:t.var,notes:row.notes},row.id);
+      if(Math.abs(t.var)>=0.5) SBX.notify(`🏧 Till close for ${c.user.name} (${t.date}): ${t.var<0?'SHORT '+App.fmt(-t.var):'OVER '+App.fmt(t.var)}`,'alert');
+      T.ok(Math.abs(t.var)<0.5?'Till closed — balanced ✓':`Till closed — ${t.var<0?'short':'over'} by ${App.fmt(Math.abs(t.var))}`);
+      P.till();
+    }catch(e){ T.err('Error: '+e.message); }
+  },
+  async _tillHist(){
+    const el=SBX.$('tcHist'); if(!el) return;
+    try{
+      let rows=await SB.select('till_closes',App.cu.role==='sales'?`user_id=eq.${App.cu.id}`:'','created_at.desc'); rows=rows.slice(0,40);
+      let summary='';
+      if(SBX.isStaff()){
+        const cutoff=Date.now()-30*864e5, by={};
+        rows.filter(r=>new Date(r.created_at).getTime()>=cutoff).forEach(r=>{ const k=r.user_name; by[k]=by[k]||{n:0,short:0,over:0}; by[k].n++; if(r.variance<0) by[k].short+=-r.variance; else if(r.variance>0) by[k].over+=SBX.n(r.variance); });
+        const ks=Object.keys(by); if(ks.length) summary=`<div class="sbx-chips" style="margin-bottom:10px">${ks.map(k=>`<span class="bdg ${by[k].short>0?'bdg-red':'bdg-ok'}" style="font-size:11px;padding:4px 10px">${SBX.esc(k)}: ${by[k].n} close${by[k].n===1?'':'s'} · short ${App.fmt(by[k].short)} · over ${App.fmt(by[k].over)} <span style="opacity:.7">(30d)</span></span>`).join('')}</div>`;
+      }
+      el.innerHTML=summary+(rows.length?`<table><thead><tr><th>Shift</th><th>Till of</th><th style="text-align:right">Expected</th><th style="text-align:right">Counted</th><th style="text-align:right">Difference</th><th>Notes</th></tr></thead><tbody>
+        ${rows.map(r=>{ const v=SBX.n(r.variance); return `<tr><td>${SBX.esc(r.shift_date)}<div class="sm muted">${App.fmtDT(r.created_at)}</div></td><td>${SBX.esc(r.user_name)}${r.closed_by!==r.user_name?`<div class="sm muted">closed by ${SBX.esc(r.closed_by)}</div>`:''}</td>
+          <td style="text-align:right">${App.fmt(r.expected_cash)}</td><td style="text-align:right">${App.fmt(r.counted_cash)}</td>
+          <td style="text-align:right"><span class="bdg ${Math.abs(v)<0.5?'bdg-ok':v<0?'bdg-red':'bdg-warn'}">${Math.abs(v)<0.5?'Balanced':(v<0?'Short ':'Over ')+App.fmt(Math.abs(v))}</span></td><td class="sm">${SBX.esc(r.notes||'')}</td></tr>`; }).join('')}</tbody></table>`
+        :'<div class="empty"><p>No tills closed yet.</p></div>');
+    }catch(e){ el.innerHTML=`<div class="empty"><p>Error: ${SBX.esc(e.message)}</p></div>`; }
+  }
+});
+
+// ══════════════════════════════════════════════════════
+//  TAX CALENDAR (Kenya) — dates verified against KRA / PwC / NSSF notes, Dec 2026
+// ══════════════════════════════════════════════════════
+Object.assign(SBX, {
+  _taxState:null,
+  taxLocal(){ try{ return JSON.parse(localStorage.getItem('sbx_tax')||'null')||{regime:'unset',done:{}}; }catch(e){ return {regime:'unset',done:{}}; } },
+  async taxLoad(){
+    let st=SBX.taxLocal();
+    try{ const raw=await SB.getConfig('tax_state'); if(raw){ st=JSON.parse(raw); localStorage.setItem('sbx_tax',JSON.stringify(st)); } }catch(e){}
+    st.done=st.done||{}; SBX._taxState=st; return st;
+  },
+  async taxSave(st){ SBX._taxState=st; try{ localStorage.setItem('sbx_tax',JSON.stringify(st)); }catch(e){} try{ await SB.setConfig('tax_state',JSON.stringify(st)); }catch(e){ T.warn('Saved on this device only.'); } },
+  HOLIDAYS:['1-1','5-1','6-1','10-20','12-12','12-25','12-26'], // fixed-date Kenyan public holidays (Easter and Eid move each year and are not included)
+  nthWorkingDay(y,m,n){ let d=1,c=0; for(;;){ const dt=new Date(y,m,d); const w=dt.getDay(); if(w!==0&&w!==6&&!SBX.HOLIDAYS.includes((m+1)+'-'+d)){ c++; if(c===n) return dt; } d++; } },
+  deadlines(from,months){
+    const st=SBX._taxState||SBX.taxLocal(), reg=st.regime||'unset', out=[];
+    const start=new Date(from.getFullYear(),from.getMonth()-1,1);
+    for(let i=0;i<(months||5);i++){
+      const m=new Date(start.getFullYear(),start.getMonth()+i,1), y=m.getFullYear(), mo=m.getMonth();
+      const prev=new Date(y,mo-1,1), period=prev.toLocaleDateString('en-KE',{month:'long',year:'numeric'});
+      out.push({code:'paye',label:'PAYE, SHIF, NSSF & NITA',date:new Date(y,mo,9),period,where:'iTax · SHA portal · NSSF portal'});
+      out.push({code:'ahl',label:'Affordable Housing Levy',date:SBX.nthWorkingDay(y,mo,9),period,where:'iTax (with the PAYE return)'});
+      out.push({code:reg==='tot'?'tot':'vat',label:reg==='vat'?'VAT return':reg==='tot'?'Turnover Tax (TOT) return':'VAT or Turnover Tax return (if registered)',date:new Date(y,mo,20),period,where:'iTax'});
+      if([3,5,8,11].includes(mo)) out.push({code:'inst',label:'Instalment income tax',date:new Date(y,mo,20),period:`${y} instalment`,where:'iTax · calendar-year businesses'});
+      if(mo===5) out.push({code:'annual',label:'Annual income tax return',date:new Date(y,5,30),period:`Year ${y-1}`,where:'iTax · individuals and Dec year-end companies'});
+    }
+    const t0=new Date(); t0.setHours(0,0,0,0);
+    return out.map(o=>({...o,key:o.code+'|'+o.period,days:Math.round((o.date-t0)/864e5),dateLabel:o.date.toLocaleDateString('en-KE',{day:'numeric',month:'short'})})).sort((a,b)=>a.date-b.date);
+  },
+  nextDeadlines(n){
+    const st=SBX.taxLocal(); const all=SBX.deadlines(new Date(),4).filter(d=>d.days>=0&&!st.done[d.key]);
+    return all.slice(0,n||3);
+  }
+});
+Object.assign(P, {
+  async tax(){
+    const mc=SBX.$('mc');
+    mc.innerHTML=`<div class="pg-hd"><div><h2>Tax Calendar</h2><p>Kenya deadlines, estimates and eTIMS readiness</p></div></div><div id="taxBody"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div>`;
+    const st=await SBX.taxLoad(); await P._taxRender(st);
+  },
+  async _taxRender(st){
+    const body=SBX.$('taxBody'); if(!body) return;
+    const now=new Date(), reg=st.regime||'unset';
+    const upcoming=SBX.deadlines(now,4).filter(d=>d.days>=-10&&d.days<=75);
+    const prev=new Date(now.getFullYear(),now.getMonth()-1,1);
+    let sales=[],txns=[],payroll=[];
+    try{ [sales,txns,payroll]=await Promise.all([SB.select('sales','','created_at.desc'),SB.select('transactions','','created_at.desc').catch(()=>[]),SB.select('payroll','','created_at.desc').catch(()=>[])]); }catch(e){}
+    const inPrev=d=>{ const x=new Date(d); return x.getMonth()===prev.getMonth()&&x.getFullYear()===prev.getFullYear(); };
+    const gross=SBX.r2(sales.filter(s=>inPrev(s.created_at)).reduce((a,s)=>a+SBX.n(s.total),0));
+    const pm=payroll.filter(r=>{ const mm=parseInt(r.month)||(['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(String(r.month||'').toLowerCase())+1); return mm===prev.getMonth()+1&&Number(r.year)===prev.getFullYear(); });
+    const sumP=k=>SBX.r2(pm.reduce((a,r)=>a+SBX.n(r[k]),0));
+    const vat=SBX.r2(gross*16/116), tot=SBX.r2(gross*0.015);
+    const noRef=txns.filter(t=>t.type==='expense'&&!String(t.reference||'').trim()&&SBX.daysAgo(t.created_at)<=60);
+    const prevLabel=prev.toLocaleDateString('en-KE',{month:'long',year:'numeric'});
+    body.innerHTML=`
+      <div class="card mb"><div class="card-ttl">How is your business taxed?</div>
+        <div class="sbx-chips">${[['vat','VAT-registered'],['tot','Turnover Tax (TOT)'],['unset','Not sure / neither']].map(([k,l])=>`<button class="sbx-chip ${reg===k?'on':''}" onclick="P._taxReg('${k}')">${l}</button>`).join('')}</div>
+        <p class="muted sm">VAT is for turnover above KSh 5 million a year. TOT (1.5% of gross sales, no expense deductions) is for KSh 1–25 million. Confirm yours on iTax.</p></div>
+      <div class="card mb"><div class="card-ttl">Coming up</div><div class="tw"><table><thead><tr><th>Due</th><th>What</th><th>For</th><th>Where</th><th>Status</th></tr></thead><tbody>
+        ${upcoming.map(d=>{ const done=!!st.done[d.key]; return `<tr style="${done?'opacity:.55':''}"><td style="white-space:nowrap"><strong>${d.dateLabel}</strong><div class="sm ${d.days<0?'':'muted'}" style="${d.days<0&&!done?'color:var(--red)':''}">${d.days<0?(-d.days)+' day'+(d.days===-1?'':'s')+' ago':d.days===0?'Today':'in '+d.days+' day'+(d.days===1?'':'s')}</div></td>
+          <td>${SBX.esc(d.label)}</td><td>${SBX.esc(d.period)}</td><td class="sm muted">${SBX.esc(d.where)}</td>
+          <td><label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" style="width:auto" ${done?'checked':''} onchange="P._taxDone('${d.key}',this.checked)"/> Filed &amp; paid</label></td></tr>`; }).join('')}
+      </tbody></table></div>
+      <p class="muted sm" style="margin-top:8px">Dates follow KRA, NSSF and SHA guidance as checked in December 2026. A due date on a weekend or public holiday may move — confirm on the portals. The Housing Levy falls due on the 9th <em>working</em> day (weekends and fixed-date public holidays are skipped here; Easter and Eid are not).</p></div>
+      <div class="g2">
+        <div class="card"><div class="card-ttl">Sales for ${SBX.esc(prevLabel)}</div>
+          ${P.rptSummaryRow('Gross sales (net of returns)',App.fmt(gross))}
+          ${reg==='tot'?P.rptSummaryRow('Estimated TOT at 1.5%',App.fmt(tot),true,'#b91c1c'):reg==='vat'?P.rptSummaryRow('VAT in sales (16%, prices VAT-inclusive)',App.fmt(vat),true,'#b91c1c')+P.rptSummaryRow('Sales excluding VAT',App.fmt(SBX.r2(gross-vat))):P.rptSummaryRow('If VAT-registered: VAT in sales',App.fmt(vat))+P.rptSummaryRow('If on TOT: 1.5% of sales',App.fmt(tot))}
+          <p class="muted sm" style="margin-top:8px">An estimate from recorded sales only. For VAT, subtract the VAT you paid on purchases (input tax) — that needs your supplier eTIMS invoices.</p></div>
+        <div class="card"><div class="card-ttl">Payroll due for ${SBX.esc(prevLabel)}</div>
+          ${pm.length?`${P.rptSummaryRow('PAYE',App.fmt(sumP('paye')))}${P.rptSummaryRow('SHIF (employees pay it)',App.fmt(sumP('nhif')))}${P.rptSummaryRow('NSSF (employee + employer match)',App.fmt(sumP('nssf')*2))}${P.rptSummaryRow('Housing Levy (employee + employer match)',App.fmt(sumP('other_deductions')*2))}${P.rptSummaryRow('NITA levy (KSh 50 per employee)',App.fmt(50*new Set(pm.map(r=>r.employee_id)).size))}`:`<div class="empty" style="padding:18px"><p>No payroll processed for ${SBX.esc(prevLabel)}.</p></div>`}
+          <p class="muted sm" style="margin-top:8px">Taken from your Payroll page. The employer NSSF and Housing Levy match are worked out as equal to the employee amount.</p></div>
+      </div>
+      <div class="card mt"><div class="card-ttl">eTIMS readiness</div>
+        <p class="sm" style="margin-bottom:8px">KRA allows an expense as a deduction only if it is backed by an eTIMS invoice, and since 1 January 2026 iTax checks returns against eTIMS data when you submit. Put the supplier’s eTIMS invoice number in the <strong>Reference</strong> box whenever you record an expense or pay a supplier.</p>
+        ${noRef.length?`<div class="alert a-warn sm">${noRef.length} expense${noRef.length===1?'':'s'} in the last 60 days ${noRef.length===1?'has':'have'} no reference (${App.fmt(noRef.reduce((a,t)=>a+SBX.n(t.amount),0))}). Ask the supplier for an eTIMS invoice and add the number.</div>
+          <div class="tw"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th style="text-align:right">Amount</th></tr></thead><tbody>${noRef.slice(0,12).map(t=>`<tr><td>${App.fmtD(t.created_at)}</td><td>${SBX.esc(t.category)}</td><td>${SBX.esc(t.description||'')}</td><td style="text-align:right">${App.fmt(t.amount)}</td></tr>`).join('')}</tbody></table></div>`
+          :'<div class="alert a-ok sm">✓ Every expense in the last 60 days has a reference.</div>'}
+        <p class="muted sm" style="margin-top:8px">Smart Books receipts are not eTIMS invoices. If you must issue eTIMS invoices, use KRA’s eTIMS app or a KRA-approved system for those sales.</p></div>
+      <div class="card mt"><div class="card-ttl">Portals</div><p class="sm"><a href="https://itax.kra.go.ke" target="_blank" rel="noopener">iTax</a> (PAYE, Housing Levy, VAT, TOT, income tax) · <a href="https://www.sha.go.ke" target="_blank" rel="noopener">SHA</a> (SHIF) · <a href="https://www.nssf.go.ke" target="_blank" rel="noopener">NSSF</a></p>
+        <p class="muted sm" style="margin-top:6px">These are estimates for planning, not tax advice. Check figures with your accountant before filing.</p></div>`;
+  },
+  async _taxReg(k){ const st=await SBX.taxLoad(); st.regime=k; await SBX.taxSave(st); P._taxRender(st); },
+  async _taxDone(key,on){ const st=await SBX.taxLoad(); if(on) st.done[key]=new Date().toISOString(); else delete st.done[key]; await SBX.taxSave(st); P._taxRender(st); }
+});
+
+// ══════════════════════════════════════════════════════
+//  AUDIT LOG PAGE
+// ══════════════════════════════════════════════════════
+Object.assign(SBX, {
+  AUD:{ 'login':['Signed in','bdg-info'],'logout':['Signed out','bdg-info'],'sale.create':['Sale','bdg-ok'],'sale.void':['Sale voided','bdg-red'],'sale.return':['Return','bdg-warn'],'sale.discount':['Discount','bdg-warn'],'sale.price_override':['Price changed','bdg-warn'],
+    'stock.restock':['Restock','bdg-info'],'stock.edit':['Product edited','bdg-warn'],'stock.delete':['Product removed','bdg-red'],'expense.create':['Expense added','bdg-info'],'expense.edit':['Expense edited','bdg-warn'],'expense.delete':['Expense deleted','bdg-red'],
+    'payment.received':['Customer paid','bdg-ok'],'payment.supplier':['Supplier paid','bdg-info'],'customer.create':['Customer added','bdg-info'],'customer.edit':['Customer edited','bdg-info'],'customer.reminder':['Reminder sent','bdg-info'],
+    'till.close':['Till closed','bdg-info'],'user.save':['Team member saved','bdg-warn'],'user.delete':['Team member removed','bdg-red'],'backup.download':['Backup downloaded','bdg-info'],'backup.restore':['Backup restored','bdg-red'],'export.csv':['Data exported','bdg-info'] },
+  describe(a){
+    let d={}; try{ d=JSON.parse(a.detail||'{}'); }catch(e){ return SBX.esc(a.detail||''); }
+    if(typeof d!=='object'||d===null) return SBX.esc(String(d));
+    return Object.entries(d).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>`<span class="muted">${SBX.esc(k)}:</span> ${SBX.esc(Array.isArray(v)?v.join(', '):(typeof v==='number'&&/amount|total|price|cost|balance|variance|expected|counted|refund|discount|list|sold/i.test(k)?App.fmt(v):v))}`).join(' · ');
+  }
+});
+Object.assign(P, {
+  _aud:[], _audF:{q:'',a:'',u:'',d:'30'},
+  async audit(){
+    if(!await SBX.guard(['audit_log'],'Audit Log')) return;
+    const mc=SBX.$('mc'); P._audF={q:'',a:'',u:'',d:'30'};
+    mc.innerHTML=`<div class="pg-hd"><div><h2>Audit Log</h2><p>Who did what, and when — voids, returns, discounts, price changes and more</p></div>
+      <div class="pg-act"><button class="btn btn-o btn-sm" onclick="P.auditCsv()">Export CSV</button></div></div>
+      <div id="audRisk" class="sbx-kpis"></div>
+      <div class="filter-bar"><input class="si" placeholder="Search..." oninput="P._audF.q=this.value;P.renderAudit()"/>
+        <select id="audA" style="max-width:190px" onchange="P._audF.a=this.value;P.renderAudit()"><option value="">All actions</option>${Object.entries(SBX.AUD).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select>
+        <select id="audU" style="max-width:160px" onchange="P._audF.u=this.value;P.renderAudit()"><option value="">Everyone</option></select>
+        <select style="max-width:140px" onchange="P._audF.d=this.value;P.renderAudit()"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="">All time</option></select></div>
+      <div class="card"><div class="tw" id="audTbl"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div></div>`;
+    try{
+      await SBX.flushAudit();
+      P._aud=(await SB.select('audit_log','','created_at.desc')).slice(0,1500);
+      const users=[...new Set(P._aud.map(a=>a.user_name).filter(Boolean))].sort();
+      SBX.$('audU').innerHTML='<option value="">Everyone</option>'+users.map(u=>`<option>${SBX.esc(u)}</option>`).join('');
+      P.renderAudit();
+    }catch(e){ SBX.$('audTbl').innerHTML=`<div class="empty"><p>Error: ${SBX.esc(e.message)}</p></div>`; }
+  },
+  _audRows(){
+    const f=P._audF; const cut=f.d?Date.now()-Number(f.d)*864e5:0; const q=f.q.toLowerCase();
+    return (P._aud||[]).filter(a=>(!cut||new Date(a.created_at).getTime()>=cut)&&(!f.a||a.action===f.a)&&(!f.u||a.user_name===f.u)&&(!q||(a.detail+' '+a.action+' '+a.user_name+' '+a.entity).toLowerCase().includes(q)));
+  },
+  renderAudit(){
+    const rows=P._audRows();
+    const month=(P._aud||[]).filter(a=>new Date(a.created_at).getTime()>=Date.now()-30*864e5);
+    const cnt=k=>month.filter(a=>a.action===k).length;
+    const byUser=k=>{ const m={}; month.filter(a=>a.action===k).forEach(a=>m[a.user_name]=(m[a.user_name]||0)+1); const e=Object.entries(m).sort((a,b)=>b[1]-a[1])[0]; return e?`most: ${SBX.esc(e[0])} (${e[1]})`:'none'; };
+    SBX.$('audRisk').innerHTML=[['sale.void','Voided sales'],['sale.return','Returns'],['sale.discount','Discounts given'],['sale.price_override','Price changes at till']].map(([k,l])=>`<div class="sbx-kpi ${cnt(k)>5?'warn':''}"><div class="l">${l} (30 days)</div><div class="v">${cnt(k)}</div><div class="sm muted">${byUser(k)}</div></div>`).join('');
+    SBX.$('audTbl').innerHTML=rows.length?`<table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr></thead><tbody>
+      ${rows.slice(0,300).map(a=>{ const m=SBX.AUD[a.action]||[a.action,'bdg-info']; return `<tr><td style="white-space:nowrap">${App.fmtDT(a.created_at)}</td><td>${SBX.esc(a.user_name||'—')}<div class="sm muted">${SBX.esc(a.role||'')}</div></td><td><span class="bdg ${m[1]}">${SBX.esc(m[0])}</span></td><td class="sm" style="max-width:420px">${SBX.describe(a)}</td></tr>`; }).join('')}</tbody></table>${rows.length>300?`<p class="muted sm" style="padding:8px">Showing 300 of ${rows.length}. Narrow the filters or export CSV.</p>`:''}`
+      :'<div class="empty"><div class="ei">🔍</div><p>No activity matches these filters.</p></div>';
+  },
+  auditCsv(){
+    const rows=P._audRows().map(a=>({when:a.created_at,user:a.user_name,role:a.role,action:a.action,entity:a.entity,entity_id:a.entity_id,detail:a.detail}));
+    SBX.download(`audit-log-${SBX.todayKey()}.csv`,SBX.csv(rows,['when','user','role','action','entity','entity_id','detail']),'text/csv'); SBX.audit('export.csv','audit_log',{rows:rows.length});
+  }
+});
+
+// Legacy actions that had no log: add audit entries (reimplemented small handlers + success-detecting wrappers)
+(function(){
+  const modalOpen=()=>!SBX.$('mOv').classList.contains('hidden');
+  const wrapSave=(name,fn)=>{ const o=P[name]; P[name]=async function(){ const ctx=fn?fn.apply(P,arguments):null; const r=await o.apply(P,arguments); try{ if(!modalOpen()&&ctx) SBX.audit(ctx.a,ctx.e,ctx.d,ctx.id); }catch(e){} return r; }; };
+  wrapSave('saveProd',function(eid){
+    const name=SBX.$('pn')?.value||''; const d={name,cost:SBX.n(SBX.$('pcp')?.value),price:SBX.n(SBX.$('psp')?.value),qty:SBX.n(SBX.$('pqty')?.value)};
+    if(eid){ const old=(P._stProds||[]).find(p=>p.id===eid); if(old){ d.was={cost:SBX.n(old.cost_price),price:SBX.n(old.selling_price),qty:SBX.n(old.quantity)}; } }
+    return {a:'stock.edit',e:'product',d:eid?d:{...d,newProduct:true},id:eid||''};
+  });
+  wrapSave('saveTransaction',function(type,eid){
+    const cat=SBX.$('txCat')?.value==='__other__'?SBX.$('txCatOther')?.value:SBX.$('txCat')?.value;
+    return {a:eid?'expense.edit':'expense.create',e:type,d:{type,category:cat,amount:SBX.n(SBX.$('txAmt')?.value),description:SBX.$('txDesc')?.value||'',reference:SBX.$('txRef')?.value||''},id:eid||''};
+  });
+  wrapSave('saveUser',function(eid){ return {a:'user.save',e:'user',d:{name:SBX.$('un')?.value,role:SBX.$('ur')?.value,passwordChanged:!!SBX.$('up')?.value,new:!eid},id:eid||''}; });
+  P.delProd=async function(id,name){
+    if(!await Confirm.show({title:'Delete Product',msg:`Remove "${name}" from your product list?`,okLabel:'Delete',ico:'🗑️'})) return;
+    await SB.update('products',`id=eq.${id}`,{active:false}); SBX.audit('stock.delete','product',{name},id); T.ok('Product removed.'); P.stock();
+  };
+  P.deleteTransaction=async function(id){
+    if(!await Confirm.show({title:'Delete Transaction',msg:'This financial record will be permanently deleted.',okLabel:'Delete',ico:'🗑️'})) return;
+    const t=(P._txns||[]).find(x=>x.id===id);
+    await SB.delete('transactions',`id=eq.${id}`); SBX.audit('expense.delete','transaction',t?{type:t.type,category:t.category,amount:t.amount,description:t.description}:{},id);
+    T.ok('Deleted.'); await P.loadFinancesBalance(); await P.loadFinances();
+  };
+  P.delUser=async function(id,name){
+    if(!await Confirm.show({title:'Remove Team Member',msg:`Remove ${name} from the team? They will no longer be able to log in.`,okLabel:'Remove',ico:'👤'})) return;
+    await SB.update('users',`id=eq.${id}`,{active:false}); SBX.audit('user.delete','user',{name},id); T.ok('Removed.'); P.team();
+  };
+})();
+
+// ══════════════════════════════════════════════════════
+//  EXPORT · BACKUP · RESTORE
+// ══════════════════════════════════════════════════════
+SB.upsert=async function(table,data){
+  const r=await fetch(`${this._url}/rest/v1/${table}`,{method:'POST',headers:{...this.headers(),'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(data)});
+  if(!r.ok) throw new Error(await r.text());
+  return true;
+};
+Object.assign(SBX, {
+  BK_TABLES:['products','sales','restocks','suppliers','transactions','payroll','customers','credit_payments','supplier_payments','till_closes','audit_log'],
+  BK_CONFIG:['business','invoice_counter','opening_balance','tax_state'],
+  EXPORTS:{ sales:'Sales',restocks:'Purchases / restocks',products:'Products & stock',transactions:'Expenses & other income',payroll:'Payroll',customers:'Customers',credit_payments:'Customer payments',supplier_payments:'Supplier payments',till_closes:'Till closes',audit_log:'Audit log' },
+  async collect(){
+    await SBX.probe(); const out={meta:{app:'Smart Books',version:SBX.VERSION,created:new Date().toISOString(),business:SBX.biz().name||''},tables:{},config:{}};
+    for(const t of SBX.BK_TABLES){ try{ out.tables[t]=await SBX.selectAll(t); }catch(e){ /* table not present yet */ } }
+    try{ const cfg=await SB.select('app_config'); cfg.forEach(r=>{ if(SBX.BK_CONFIG.includes(r.key)) out.config[r.key]=r.value; }); }catch(e){}
+    return out;
+  },
+  async backupDownload(){
+    if(!navigator.onLine) return T.err('You need internet to download a backup.');
+    T.info('Preparing backup…');
+    try{
+      const data=await SBX.collect(); const n=Object.values(data.tables).reduce((s,r)=>s+r.length,0);
+      const name=`smartbooks-backup-${String(SBX.biz().name||'business').replace(/[^a-z0-9]+/gi,'-').toLowerCase()}-${SBX.todayKey()}.json`;
+      SBX.download(name,JSON.stringify(data),'application/json');
+      localStorage.setItem('sbx_last_backup',new Date().toISOString());
+      SBX.audit('backup.download','backup',{records:n,file:name}); T.ok(`Backup saved — ${n} records. Keep it somewhere safe (Google Drive, email to yourself).`);
+      if(App.currentPage==='dashboard'||App.currentPage==='settings') App.nav(App.currentPage);
+    }catch(e){ T.err('Backup failed: '+e.message); }
+  },
+  async exportCsv(table,from,to){
+    try{
+      let rows=await SBX.selectAll(table); rows.sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
+      if(from||to){ const a=from?new Date(from+'T00:00:00').getTime():0, b=to?new Date(to+'T23:59:59').getTime():Infinity; rows=rows.filter(r=>{ const t=new Date(r.created_at).getTime(); return t>=a&&t<=b; }); }
+      if(table==='users') rows=rows.map(({password,...r})=>r);
+      if(!rows.length){ T.warn('Nothing to export for that period.'); return 0; }
+      SBX.download(`${table}-${SBX.todayKey()}.csv`,SBX.csv(rows),'text/csv');
+      SBX.audit('export.csv',table,{rows:rows.length,from:from||'',to:to||''}); return rows.length;
+    }catch(e){ T.err('Export failed: '+e.message); return 0; }
+  },
+  settingsCards(){
+    const h=SBX.has, ok=v=>v?'<span style="color:var(--green)">✓ ready</span>':'<span style="color:var(--red)">✗ missing</span>';
+    const sel=Object.entries(SBX.EXPORTS).filter(([k])=>!SBX.BK_TABLES.includes(k)||h[k]!==false||['sales','restocks','products','transactions','payroll'].includes(k)).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
+    const lb=localStorage.getItem('sbx_last_backup');
+    return `<div class="g2 mt" id="sbxSettings">
+      <div class="card"><div class="card-ttl">💾 Backup &amp; export</div>
+        <p class="muted sm mb">${lb?`Last backup: <strong>${App.fmtD(lb)}</strong>.`:'No backup downloaded yet.'} A backup file holds your sales, stock, customers, expenses and settings (not passwords or API keys). Download one weekly and keep it off this device.</p>
+        <div class="pg-act" style="margin-bottom:14px"><button class="btn btn-p" onclick="SBX.backupDownload()">Download full backup</button>
+          <button class="btn btn-o" onclick="SBX.$('sbxRestoreFile').click()">Restore from backup…</button>
+          <input type="file" id="sbxRestoreFile" accept=".json,application/json" class="hidden" onchange="SBX.restoreFile(this)"/></div>
+        <div class="card-ttl" style="font-size:13px">Export to Excel (CSV)</div>
+        <div class="fg"><select id="sbxExT">${sel}</select></div>
+        <div class="g2"><div class="fg"><label>From</label><input type="date" id="sbxExF"/></div><div class="fg"><label>To</label><input type="date" id="sbxExTo"/></div></div>
+        <div class="pg-act"><button class="btn btn-o" onclick="SBX.exportCsv(SBX.$('sbxExT').value,SBX.$('sbxExF').value,SBX.$('sbxExTo').value)">Export CSV</button>
+          <button class="btn btn-g" onclick="SBX.accountantPack()">Accountant pack (4 files)</button></div>
+        <p class="muted sm" style="margin-top:8px">Accountant pack = sales, purchases, expenses and payroll for the dates above, ready for Excel or Google Sheets.</p></div>
+      <div class="card"><div class="card-ttl">🆕 Database upgrade (v6)</div>
+        <p class="muted sm mb">New tables power customer credit, till close, audit log and supplier payables.</p>
+        ${[['customers','Customers'],['credit_payments','Customer payments'],['supplier_payments','Supplier payments'],['audit_log','Audit log'],['till_closes','Till closes'],['salesCols','Sales columns (discounts, cost)'],['restockCols','Restock columns (credit, due date)']].map(([k,l])=>`<div class="fb sm" style="padding:4px 0;border-bottom:1px solid var(--border)"><span>${l}</span>${ok(h[k])}</div>`).join('')}
+        <div class="pg-act" style="margin-top:12px">${SBX.allReady()?'':'<button class="btn btn-p" onclick="SBX.copySQL()">Copy upgrade SQL</button>'}<button class="btn btn-o" onclick="SBX.recheck()">Re-check</button></div>
+        ${SBX.allReady()?'<div class="alert a-ok sm" style="margin-top:10px">✓ Everything is installed.</div>':`<ol class="steps-ol" style="margin-top:10px"><li>Copy the SQL</li><li>Supabase → SQL Editor → paste → Run</li><li>Press Re-check</li></ol><textarea readonly id="sbxSqlBox" style="width:100%;height:110px;font-family:monospace;font-size:11px;padding:6px;border:1.5px solid var(--border);border-radius:8px">${SBX.esc(SBX.SQL)}</textarea>`}
+        <div class="card-ttl" style="font-size:13px;margin-top:14px">▶ Demo link</div>
+        <p class="muted sm">Show prospects Smart Books with sample data — nothing they do is saved, and no sign-up is needed.</p>
+        <input type="text" readonly value="${SBX.esc(location.origin+location.pathname+'?demo=1')}" onclick="this.select()" style="font-size:12px"/></div>
+    </div>`;
+  },
+  async accountantPack(){
+    const f=SBX.$('sbxExF').value,t=SBX.$('sbxExTo').value; let n=0;
+    for(const tb of ['sales','restocks','transactions','payroll']){ n+=await SBX.exportCsv(tb,f,t); await new Promise(r=>setTimeout(r,500)); }
+    if(n) T.ok('Accountant pack downloaded. If your browser asks, allow multiple downloads.');
+  },
+  restoreFile(input){
+    const file=input.files&&input.files[0]; input.value=''; if(!file) return;
+    const rd=new FileReader();
+    rd.onload=()=>{
+      try{
+        const d=JSON.parse(rd.result); if(!d||d.meta?.app!=='Smart Books'||!d.tables) throw new Error('This is not a Smart Books backup file.');
+        SBX._restore=d; const rows=Object.entries(d.tables).filter(([,r])=>r.length);
+        M.open('Restore from backup',`<div class="alert a-warn sm"><strong>Restoring merges this backup into your live data.</strong> Records with the same ID are overwritten with the backup version; nothing is deleted. Users, passwords and API keys are never restored.</div>
+          <p class="sm" style="margin-bottom:8px">Backup of <strong>${SBX.esc(d.meta.business||'business')}</strong> made ${App.fmtDT(d.meta.created)}:</p>
+          <div class="card" style="padding:8px 12px;margin-bottom:12px">${rows.map(([t,r])=>`<div class="fb sm"><span>${SBX.esc(t)}</span><strong>${r.length}</strong></div>`).join('')||'<span class="muted sm">Empty backup.</span>'}</div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:10px"><input type="checkbox" id="rsBk" checked style="width:auto"/> Download a backup of the current data first</label>
+          <div class="fg"><label>Admin password to confirm</label><input type="password" id="rsPw"/></div>`,
+          [{lbl:'Cancel',cls:'btn-o',fn:'M.close()'},{lbl:'Restore',cls:'btn-d',fn:'SBX.restoreRun()'}]);
+      }catch(e){ T.err(e.message||'Could not read that file.'); }
+    };
+    rd.readAsText(file);
+  },
+  async restoreRun(){
+    const d=SBX._restore; if(!d) return; const pw=(SBX.$('rsPw').value||'').trim(); if(!pw) return T.err('Enter the admin password.');
+    try{ const h=await SB.getConfig('admin_hash'); if(Auth.hash(pw)!==h) return T.err('Incorrect admin password.'); }catch(e){ return T.err('Could not verify password: '+e.message); }
+    const btn=document.querySelector('#mFt .btn-d'); if(btn){ btn.disabled=true; btn.textContent='Restoring…'; }
+    try{
+      if(SBX.$('rsBk').checked) await SBX.backupDownload();
+      const done=[],failed=[];
+      for(const t of SBX.BK_TABLES){
+        const rows=d.tables[t]; if(!rows||!rows.length) continue;
+        try{ for(let i=0;i<rows.length;i+=100) await SB.upsert(t,rows.slice(i,i+100)); done.push(`${t} (${rows.length})`); }catch(e){ failed.push(t); }
+      }
+      for(const [k,v] of Object.entries(d.config||{})){ if(SBX.BK_CONFIG.includes(k)) try{ await SB.setConfig(k,v); }catch(e){} }
+      SBX.audit('backup.restore','backup',{restored:done,failed,from:d.meta.created});
+      M.close(); SBX._restore=null;
+      if(failed.length) T.warn(`Restored ${done.length} tables. Could not restore: ${failed.join(', ')} (run the database upgrade first?).`,7000); else T.ok(`Backup restored — ${done.length} tables.`);
+    }catch(e){ T.err('Restore failed: '+e.message); if(btn){ btn.disabled=false; btn.textContent='Restore'; } }
+  },
+
+  // ── cash-flow / books helpers (credit-aware) ──
+  async cfAdjust(filterDate,sales,rstocks){
+    await SBX.probe();
+    const cashSales=sales.filter(s=>s.payment_method!=='Credit').reduce((a,s)=>a+SBX.n(s.total),0);
+    const cashStock=rstocks.filter(r=>!r.on_credit).reduce((a,r)=>a+SBX.n(r.total_cost),0);
+    let payIn=0,payOut=0;
+    if(SBX.has.credit_payments){ try{ payIn=(await SB.select('credit_payments')).filter(p=>filterDate(p.created_at)).reduce((a,p)=>a+SBX.n(p.amount),0); }catch(e){} }
+    if(SBX.has.supplier_payments){ try{ payOut=(await SB.select('supplier_payments')).filter(p=>filterDate(p.created_at)).reduce((a,p)=>a+SBX.n(p.amount),0); }catch(e){} }
+    return {cashIn:SBX.r2(cashSales+payIn),cashOutStock:SBX.r2(cashStock+payOut)};
+  },
+  async aiContext(){
+    await SBX.probe(); const lines=['\n\nCREDIT, TILL AND TAX CONTEXT (live):'];
+    try{ if(SBX.has.customers&&SBX.has.credit_payments){ const L=await SBX.debtorsSummary(); lines.push(`Customers owe: ${App.fmt(L.total)} across ${L.count} customers; over 30 days old: ${App.fmt(L.overdue)}. Top debtors: ${L.ledger.slice(0,5).map(e=>`${e.name} ${App.fmt(e.balance)} (${e.oldestAge}d)`).join('; ')||'none'}`); } }catch(e){}
+    try{ if(SBX.has.supplier_payments&&SBX.has.restockCols){ const Pb=await SBX.payablesSummary(); lines.push(`Owed to suppliers: ${App.fmt(Pb.total)}; overdue: ${App.fmt(Pb.overdue)}`); } }catch(e){}
+    try{ if(SBX.has.till_closes){ const t=(await SB.select('till_closes','','created_at.desc')).slice(0,8); if(t.length) lines.push('Recent till closes: '+t.map(r=>`${r.user_name} ${r.shift_date} ${SBX.n(r.variance)>=-0.5&&SBX.n(r.variance)<=0.5?'balanced':(r.variance<0?'short ':'over ')+Math.abs(r.variance)}`).join('; ')); } }catch(e){}
+    const dl=SBX.nextDeadlines(3); lines.push('Next tax deadlines: '+dl.map(d=>`${d.label} ${d.dateLabel} (${d.days}d)`).join('; '));
+    return lines.join('\n');
+  }
+});
+
+// ══════════════════════════════════════════════════════
+//  AI ACCOUNTANT — discover which Groq models your key can use
+//  (model names change often; hard-coded lists go stale)
+// ══════════════════════════════════════════════════════
+Object.assign(P, {
+  async groqModels(key){
+    try{ const c=JSON.parse(localStorage.getItem('sbx_groq_models')||'null'); if(c&&c.k===key.slice(-8)&&Date.now()-c.t<6*3600e3&&c.list.length) return c.list; }catch(e){}
+    const r=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+key}});
+    if(!r.ok){ const e=new Error('models '+r.status); e.status=r.status; throw e; }
+    const j=await r.json();
+    const skip=/whisper|tts|orpheus|playai|guard|safeguard|embed|moderation|distil|vision-preview/i;
+    const pref=[/gpt-oss-120b/,/gpt-oss-20b/,/llama-3\.3-70b/,/qwen.*(3\.8|3\.6|32b|27b)/,/llama-4-scout/,/llama-3\.1-8b/,/compound/];
+    const score=id=>{ const i=pref.findIndex(rx=>rx.test(id)); return i<0?50:i; };
+    const list=(j.data||[]).filter(m=>m.active!==false&&!skip.test(m.id)).map(m=>m.id).sort((a,b)=>score(a)-score(b));
+    try{ localStorage.setItem('sbx_groq_models',JSON.stringify({k:key.slice(-8),t:Date.now(),list})); }catch(e){}
+    return list;
+  },
+  async groqChat(key,messages){
+    let models=[]; try{ models=await P.groqModels(key); }catch(e){
+      if(e.status===401) return {data:null,lastErr:'Your Groq API key was rejected. Open ⚙ API Key and paste a fresh key from console.groq.com.'};
+      models=['openai/gpt-oss-120b','openai/gpt-oss-20b','llama-3.3-70b-versatile'];
+    }
+    if(!models.length) return {data:null,lastErr:'Your Groq key has no chat models available right now.'};
+    let lastErr='';
+    for(const model of models.slice(0,6)){
+      try{
+        const body={model,messages,max_tokens:1400,temperature:0.5,stream:false}; if(/gpt-oss/.test(model)) body.reasoning_effort='low';
+        const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Authorization':`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const data=await res.json().catch(()=>({error:{message:'Unreadable response from Groq.'}}));
+        if(data.error){
+          lastErr=data.error.message||'Groq error';
+          if(res.status===401||/invalid api key/i.test(lastErr)) return {data:null,lastErr:'Your Groq API key was rejected. Open ⚙ API Key and paste a fresh key from console.groq.com.'};
+          if(res.status===429) lastErr='Groq’s free limit was reached — wait a minute and try again.';
+          try{ localStorage.removeItem('sbx_groq_models'); }catch(e){}
+          continue;
+        }
+        return {data,lastErr:''};
+      }catch(e){ return {data:null,lastErr:'Could not reach Groq — check your internet. ('+e.message+')'}; }
+    }
+    return {data:null,lastErr:lastErr||'No Groq model responded.'};
+  }
+});
+(function(){
+  const o=P.aiSysProm;
+  P.aiSysProm=async function(){ const base=await o.apply(P,arguments); let extra=''; try{ extra=await SBX.aiContext(); }catch(e){} return base+extra; };
+  // Settings page extras
+  const s=P.settings;
+  P.settings=async function(){
+    await s.apply(P,arguments);
+    if(App.cu?.role!=='owner') return;
+    await SBX.probe(); const mc=SBX.$('mc'); if(!mc||SBX.$('sbxSettings')) return;
+    mc.insertAdjacentHTML('beforeend',SBX.settingsCards());
+    if(SBX.demo){ const r=mc.querySelector('#sbxSettings'); if(r) r.insertAdjacentHTML('beforebegin','<div class="alert a-info mt">This is a demo — backups and database upgrades are switched off here.</div>'); }
+  };
+})();
+
+// ══════════════════════════════════════════════════════
+//  DEMO MODE  (?demo=1) — sample data in memory; nothing touches a real database
+// ══════════════════════════════════════════════════════
+SBX.Demo = {
+  db:null,
+  isRequested(){ try{ return new URLSearchParams(location.search).get('demo')==='1'; }catch(e){ return false; } },
+
+  // keep demo data away from the real app's saved settings on this browser
+  isolateStorage(){
+    const mk=()=>{ const m=new Map(); return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(String(k),String(v));},removeItem:k=>{m.delete(k);},clear:()=>m.clear(),key:i=>[...m.keys()][i]||null,get length(){return m.size;}}; };
+    try{ Object.defineProperty(window,'localStorage',{value:mk(),configurable:true}); }catch(e){}
+    try{ Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true}); }catch(e){}
+  },
+
+  seed(){
+    const rnd=(function(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return((t^t>>>14)>>>0)/4294967296; }; })(20261206);
+    const pick=a=>a[Math.floor(rnd()*a.length)], ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
+    const day=864e5, now=Date.now();
+    const at=(daysAgo,h,m)=>{ const d=new Date(now-daysAgo*day); if(daysAgo===0){ const mins=Math.max(5,Math.floor((now-new Date().setHours(0,0,0,0))/60000)); d.setTime(now-ri(2,Math.min(mins,600))*60000); } else d.setHours(h,m,ri(0,59),0); return d.toISOString(); };
+    const hash=Auth.hash('demo');
+    const biz={name:'Mama Njeri General Store',address:'Uganda Road, Eldoret',phone:'0712 345 678',email:'njeri.store@example.com',currency:'KSh',kra:'P000111222X',mpesa_till:'5289176'};
+    const users=[{id:'U_demo_owner',name:'Demo Owner',role:'owner'},{id:'U_demo_mgr',name:'Wanjiku',role:'manager'},{id:'U_demo_s1',name:'Kiprop',role:'sales'},{id:'U_demo_s2',name:'Achieng',role:'sales'}].map(u=>({...u,password:hash,active:true,created_at:at(120,9,0)}));
+    const P0=[['Jogoo Maize Flour 2kg','Groceries',168,195,46,10],['Mumias Sugar 1kg','Groceries',150,175,60,12],['Elianto Cooking Oil 1L','Groceries',310,360,22,8],['Supa Loaf Bread','Bakery',55,65,28,10],
+      ['Brookside Milk 500ml','Dairy',55,65,5,12],['Pishori Rice 1kg','Groceries',190,230,38,10],['Ketepa Tea 250g','Groceries',95,120,19,8],['Omo Detergent 500g','Household',150,185,24,8],
+      ['Sunlight Soap 800g','Household',95,130,3,6],['Colgate Toothpaste','Personal care',120,150,15,6],['Eggs (tray of 30)','Groceries',420,500,10,4],['Menengai Bar Soap','Household',35,50,64,15],['Kensalt Salt 1kg','Groceries',30,45,52,12]];
+    const products=P0.map((p,i)=>({id:'P_demo_'+(i+1),name:p[0],sku:'SKU'+String(i+1).padStart(3,'0'),category:p[1],cost_price:p[2],selling_price:p[3],quantity:p[4],low_alert:p[5],total_sold:ri(40,300),active:true,created_at:at(100,9,0)}));
+    const customers=[['Mama Wambui','0722 111 222',8000],['Mzee Kimutai','0733 222 333',5000],['Chebet Hardware','0711 333 444',20000],['Rose Kemunto','0700 444 555',3000]].map((c,i)=>({id:'C_demo_'+(i+1),name:c[0],phone:c[1],email:'',address:'Eldoret',credit_limit:c[2],notes:'',active:true,created_by:'Demo Owner',created_at:at(90,9,0)}));
+    let inv=0; const sales=[];
+    const mk=(o)=>{ // o: daysAgo,h,m,lines[[idx,qty]],pm,cust,by,disc
+      inv++; const invNo=String(inv).padStart(4,'0'); const by=o.by||pick(users.filter(u=>u.role==='sales')); const created=at(o.daysAgo,o.h||ri(8,17),o.m||ri(0,59));
+      const gross=o.lines.reduce((s,[i,q])=>s+products[i].selling_price*q,0); let left=o.disc||0;
+      o.lines.forEach(([i,q],k)=>{ const p=products[i], g=p.selling_price*q; let d=0; if(o.disc){ d=k===o.lines.length-1?left:Math.round(o.disc*g/gross); left-=d; }
+        sales.push({id:`S_demo_${invNo}_${k}`,invoice_number:invNo,product_id:p.id,product_name:p.name,quantity:q,unit_price:p.selling_price,total:g-d,payment_method:o.pm,customer:o.cust?o.cust.name:'Walk-in',notes:'',sold_by:by.name,sold_by_id:by.id,created_at:created,customer_id:o.cust?o.cust.id:null,discount:d,unit_cost:p.cost_price}); });
+      return invNo; };
+    for(let d=0;d<=70;d++){
+      const n=d<14?ri(4,8):ri(1,4);
+      for(let k=0;k<n;k++){ const nl=ri(1,3), lines=[]; for(let l=0;l<nl;l++) lines.push([ri(0,products.length-1),ri(1,4)]);
+        const r=rnd(); const pm=r<0.42?'Cash':r<0.88?'Mpesa':r<0.94?'Card':'Bank'; mk({daysAgo:d,lines,pm,disc:(rnd()<0.06?pick([20,50,100]):0)}); }
+    }
+    const credit=(c,daysAgo,lines)=>mk({daysAgo,lines,pm:'Credit',cust:c,by:users[1],h:11,m:20});
+    credit(customers[0],62,[[0,6],[1,4]]); credit(customers[0],35,[[2,3],[5,3]]); credit(customers[0],9,[[3,10],[4,4],[6,5]]);
+    credit(customers[1],48,[[7,6],[10,4]]); credit(customers[1],12,[[1,8]]);
+    credit(customers[2],5,[[2,10],[1,20],[0,12]]); credit(customers[3],70,[[8,4],[11,10]]);
+    // one return
+    sales.push({id:'S_demo_ret1',invoice_number:'R-0003',product_id:products[3].id,product_name:products[3].name,quantity:-1,unit_price:65,total:-65,payment_method:'Cash',customer:'Walk-in',notes:'RETURN of #0003 — stale bread',sold_by:'Wanjiku',sold_by_id:'U_demo_mgr',created_at:at(2,15,10),customer_id:null,discount:0,unit_cost:55});
+    const credit_payments=[
+      {id:'CP_demo_1',customer_id:customers[0].id,customer_name:customers[0].name,amount:2400,method:'Mpesa',reference:'SLK9X2P1QA',note:'',received_by:'Wanjiku',received_by_id:'U_demo_mgr',created_at:at(50,10,0)},
+      {id:'CP_demo_2',customer_id:customers[1].id,customer_name:customers[1].name,amount:1000,method:'Cash',reference:'',note:'',received_by:'Wanjiku',received_by_id:'U_demo_mgr',created_at:at(20,16,0)},
+      {id:'CP_demo_3',customer_id:customers[3].id,customer_name:customers[3].name,amount:1020,method:'Mpesa',reference:'SL81ZK33TT',note:'',received_by:'Wanjiku',received_by_id:'U_demo_mgr',created_at:at(60,12,0)}];
+    const suppliers=[['Eldoret Wholesalers Ltd','0700 555 111'],['Brookside Dealers','0711 555 222'],['Kapsoya Distributors','0722 555 333']].map((s,i)=>({id:'SUP_demo_'+(i+1),name:s[0],contact_person:'Sales desk',phone:s[1],email:'',address:'Eldoret',notes:'',active:true,created_at:at(100,9,0)}));
+    const restocks=products.map((p,i)=>({id:'R_demo_'+(i+1),product_id:p.id,product_name:p.name,quantity:ri(20,60),cost_per_unit:p.cost_price,total_cost:0,supplier:'Kapsoya Distributors',notes:'',recorded_by:'Demo Owner',created_at:at(ri(30,60),9,0),on_credit:false,due_date:null}));
+    restocks.forEach(r=>{ r.total_cost=r.quantity*r.cost_per_unit; });
+    const dueDay=n=>new Date(now+n*day).toISOString().slice(0,10);
+    restocks.push({id:'R_demo_c1',product_id:products[2].id,product_name:products[2].name,quantity:12,cost_per_unit:310,total_cost:3720,supplier:'Eldoret Wholesalers Ltd',notes:'Invoice 5521',recorded_by:'Demo Owner',created_at:at(25,10,0),on_credit:true,due_date:dueDay(-5)});
+    restocks.push({id:'R_demo_c2',product_id:products[1].id,product_name:products[1].name,quantity:20,cost_per_unit:150,total_cost:3000,supplier:'Eldoret Wholesalers Ltd',notes:'Invoice 5588',recorded_by:'Demo Owner',created_at:at(8,10,0),on_credit:true,due_date:dueDay(6)});
+    restocks.push({id:'R_demo_c3',product_id:products[4].id,product_name:products[4].name,quantity:24,cost_per_unit:55,total_cost:1320,supplier:'Brookside Dealers',notes:'',recorded_by:'Demo Owner',created_at:at(4,10,0),on_credit:true,due_date:dueDay(10)});
+    const supplier_payments=[{id:'SP_demo_1',supplier:'Eldoret Wholesalers Ltd',amount:1500,method:'Mpesa',reference:'SLM77A2K9C',note:'',paid_by:'Demo Owner',created_at:at(15,14,0)}];
+    const tx=(daysAgo,type,category,amount,description,pm,reference)=>({id:'TX_demo_'+Math.random().toString(36).slice(2,8),type,category,amount,description,payment_method:pm,reference,recorded_by:'Demo Owner',created_at:at(daysAgo,12,0)});
+    const transactions=[tx(40,'expense','Rent',15000,'Shop rent','Bank','LL-R-4411'),tx(10,'expense','Rent',15000,'Shop rent','Bank','LL-R-4502'),tx(18,'expense','Utilities',2340,'KPLC tokens','Mpesa','KPLC-889123'),
+      tx(6,'expense','Transport',800,'Delivery boda','Cash',''),tx(3,'expense','Airtime & Data',500,'Airtime','Mpesa',''),tx(28,'expense','Licenses',3500,'Single business permit','Mpesa','CG-2210')];
+    const till_closes=[
+      {id:'TC_demo_1',user_id:'U_demo_s1',user_name:'Kiprop',closed_by:'Kiprop',shift_date:SBX.dkey(now-day),opening_float:1000,expected_cash:8420,counted_cash:8270,variance:-150,mpesa_total:12400,card_total:0,bank_total:0,credit_total:0,notes:'Gave change from own pocket',denominations:'{}',created_at:at(1,19,0)},
+      {id:'TC_demo_2',user_id:'U_demo_s2',user_name:'Achieng',closed_by:'Wanjiku',shift_date:SBX.dkey(now-day),opening_float:1000,expected_cash:6130,counted_cash:6130,variance:0,mpesa_total:9100,card_total:0,bank_total:0,credit_total:0,notes:'',denominations:'{}',created_at:at(1,19,10)}];
+    const A=(d,u,action,entity,detail)=>({id:'AU_demo_'+Math.random().toString(36).slice(2,8),action,entity,entity_id:'',detail:JSON.stringify(detail),user_name:u.name,user_id:u.id,role:u.role,created_at:at(d,ri(8,17),ri(0,59))});
+    const audit_log=[A(0,users[0],'login','user','Signed in'),A(1,users[2],'sale.price_override','sale',{invoice:'0150',product:'Elianto Cooking Oil 1L',list:360,sold:330}),A(1,users[2],'sale.discount','sale',{invoice:'0151',discount:100,of:1160}),
+      A(2,users[1],'sale.return','sale',{invoice:'0003',refund:65,method:'Cash',reason:'stale bread'}),A(3,users[0],'sale.void','sale',{invoice:'0140',reason:'entered twice',total:1250}),A(1,users[2],'till.close','till',{variance:-150,notes:'Gave change from own pocket'}),
+      A(5,users[1],'payment.received','customer',{customer:'Mzee Kimutai',amount:1000,method:'Cash'}),A(8,users[0],'stock.edit','product',{name:'Mumias Sugar 1kg',was:{price:165},price:175})];
+    const notifications=[{id:'N_demo_1',message:'⚠ Low stock: Sunlight Soap 800g now has only 3 units.',type:'alert',read_by:'',created_at:at(0,9,0)},{id:'N_demo_2',message:'🏧 Till close for Kiprop: SHORT KSh 150.00',type:'alert',read_by:'',created_at:at(1,19,1)}];
+    const app_config=[{key:'setup_done',value:'true'},{key:'business',value:JSON.stringify(biz)},{key:'groq_key',value:''},{key:'admin_hash',value:hash},{key:'invoice_counter',value:String(inv)}];
+    return {users,products,sales,restocks,suppliers,transactions,customers,credit_payments,supplier_payments,till_closes,audit_log,notifications,app_config,payroll:[],devices:[],business_balance:[],_biz:biz};
+  },
+
+  install(){
+    const db=SBX.Demo.db; const num=v=>v!==''&&v!=null&&!isNaN(Number(v));
+    const match=(row,conds)=>conds.every(([col,op,val])=>{
+      const v=row[col];
+      switch(op){
+        case 'eq': return String(v)===val||(val==='true'&&v===true)||(val==='false'&&v===false);
+        case 'neq': return String(v)!==val;
+        case 'gt': return num(v)&&num(val)?Number(v)>Number(val):String(v)>val;
+        case 'gte': return num(v)&&num(val)?Number(v)>=Number(val):String(v)>=val;
+        case 'lt': return num(v)&&num(val)?Number(v)<Number(val):String(v)<val;
+        case 'lte': return num(v)&&num(val)?Number(v)<=Number(val):String(v)<=val;
+        case 'ilike': case 'like': { const rx=new RegExp('^'+val.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/[%*]/g,'.*')+'$',op==='ilike'?'i':''); return rx.test(String(v==null?'':v)); }
+        case 'is': return val==='null'?v==null:String(v)===val;
+        case 'in': return val.replace(/^\(|\)$/g,'').split(',').includes(String(v));
+        default: return true;
+      }});
+    const parse=(f)=>{ const conds=[]; let limit=null, offset=0; String(f||'').split('&').forEach(p=>{ if(!p) return; const i=p.indexOf('='); if(i<0) return; const col=p.slice(0,i), rest=decodeURIComponent(p.slice(i+1));
+      if(col==='select'||col==='order') return; if(col==='limit'){ limit=Number(rest); return; } if(col==='offset'){ offset=Number(rest); return; } const j=rest.indexOf('.'); if(j<0) return; conds.push([col,rest.slice(0,j),rest.slice(j+1)]); }); return {conds,limit,offset}; };
+    const tbl=t=>db[t]||(db[t]=[]);
+    SB.select=async function(table,filters='',order=''){
+      const {conds,limit,offset}=parse(filters); let rows=tbl(table).filter(r=>match(r,conds));
+      if(order){ const [c,d]=order.split('.'); rows=[...rows].sort((a,b)=>{ const x=a[c],y=b[c]; const r=num(x)&&num(y)?Number(x)-Number(y):String(x==null?'':x).localeCompare(String(y==null?'':y)); return d==='desc'?-r:r; }); }
+      if(offset) rows=rows.slice(offset); if(limit!=null) rows=rows.slice(0,limit);
+      return JSON.parse(JSON.stringify(rows));
+    };
+    SB.insert=async function(table,data){
+      const arr=Array.isArray(data)?data:[data]; const out=arr.map(r=>({created_at:new Date().toISOString(),...r})); tbl(table).push(...out); return JSON.parse(JSON.stringify(out));
+    };
+    SB.upsert=async function(table,data){ const arr=Array.isArray(data)?data:[data]; arr.forEach(r=>{ const t=tbl(table); const i=t.findIndex(x=>x.id===r.id); if(i>=0) t[i]={...t[i],...r}; else t.push(r); }); return true; };
+    SB.update=async function(table,filter,data){ const {conds}=parse(filter); const out=[]; tbl(table).forEach((r,i)=>{ if(match(r,conds)){ db[table][i]={...r,...data}; out.push(db[table][i]); } }); return JSON.parse(JSON.stringify(out)); };
+    SB.delete=async function(table,filter){ const {conds}=parse(filter); db[table]=tbl(table).filter(r=>!match(r,conds)); return true; };
+    SB.getConfig=async function(key){ const r=tbl('app_config').find(x=>x.key===key); return r?r.value:null; };
+    SB.setConfig=async function(key,value){ const t=tbl('app_config'); const r=t.find(x=>x.key===key); if(r) r.value=value; else t.push({key,value}); return [{key,value}]; };
+    SB._url='demo://local'; SB._key='demo';
+  },
+
+  async start(role){
+    SBX.demo=true; Object.keys(SBX.has).forEach(k=>SBX.has[k]=true);
+    if(!SBX.Demo.db){ SBX.Demo.db=SBX.Demo.seed(); SBX.Demo.install(); }
+    const biz=SBX.Demo.db._biz; App.cfg={setup_done:'true',admin_hash:Auth.hash('demo'),business:biz,groq_key:''};
+    const want={owner:'U_demo_owner',manager:'U_demo_mgr',sales:'U_demo_s1'}[role||'owner'];
+    App.cu=SBX.Demo.db.users.find(u=>u.id===want);
+    P.runDbSetup=async function(){ T.info('Not available in the demo.'); };
+    P.aiSend=async function(){
+      const inp=SBX.$('aiIn'),text=(inp?.value||'').trim(); if(!text) return; inp.value=''; P.aiAppend('user',text);
+      const L=await SBX.debtorsSummary().catch(()=>null);
+      P.aiAppend('bot',`🔒 The AI Accountant is switched off in the demo. In your own Smart Books it reads your live sales, stock, credit, till closes and tax dates and answers questions like this one.${L?`<br><br>For example, right now customers owe ${App.fmt(L.total)}, of which ${App.fmt(L.overdue)} is over 30 days old.`:''}`);
+    };
+    hideSplash(); App.startApp();
+  },
+  afterStart(){
+    let bar=SBX.$('sbxDemoBar');
+    if(!bar){
+      bar=document.createElement('div'); bar.id='sbxDemoBar'; bar.className='sbx-demo-bar';
+      bar.innerHTML=`<span><strong>Demo</strong> · sample data, nothing is saved</span>
+        <span class="sbx-demo-roles">View as: <button onclick="SBX.Demo.switchRole('owner')">Owner</button><button onclick="SBX.Demo.switchRole('manager')">Manager</button><button onclick="SBX.Demo.switchRole('sales')">Sales staff</button></span>
+        <a href="https://lkcaccounting.github.io" target="_blank" rel="noopener">Get Smart Books →</a>`;
+      document.body.appendChild(bar); document.body.classList.add('sbx-demo');
+    }
+    const r=App.cu?.role; bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.textContent.toLowerCase().startsWith(r==='sales'?'sales':r)));
+  },
+  switchRole(role){ SBX.Demo.start(role); }
+};
+
+// Boot: ?demo=1 bypasses the normal connection/login screens
+(function(){
+  if(SBX.Demo.isRequested()){
+    SBX.Demo.isolateStorage();
+    App.boot=async function(){ await SBX.Demo.start('owner'); };
+  } else {
+    // a small "Try the demo" link on the connect/login screens
+    const pill=document.createElement('a'); pill.id='sbxDemoPill'; pill.className='sbx-demo-pill hidden'; pill.href=location.pathname+'?demo=1'; pill.textContent='▶ Try the demo with sample data';
+    document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(pill));
+    const _show=show;
+    show=function(id){ _show.apply(this,arguments); pill.classList.toggle('hidden',!['connScreen','loginScreen'].includes(id)); };
+  }
+})();
+
 
 // Service worker registered via sw.js (separate file — see instructions)
 if ('serviceWorker' in navigator) {
