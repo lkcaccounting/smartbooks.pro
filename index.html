@@ -4842,7 +4842,8 @@ const SBX = {
   },
 
   // ══════════ DATABASE UPGRADE (schema detection) ══════════
-  SQL: `-- Smart Books v6 database upgrade — safe to run more than once
+  SQL: `-- Smart Books v6 database upgrade — safe to run more than once.
+-- In the Supabase SQL Editor, either "Run" option is fine (with or without RLS).
 create table if not exists customers(id text primary key, name text not null, phone text, email text, address text, credit_limit numeric default 0, notes text, active boolean default true, created_by text, created_at timestamptz default now());
 create table if not exists credit_payments(id text primary key, customer_id text, customer_name text, amount numeric not null, method text, reference text, note text, received_by text, received_by_id text, created_at timestamptz default now());
 create table if not exists supplier_payments(id text primary key, supplier text, amount numeric not null, method text, reference text, note text, paid_by text, created_at timestamptz default now());
@@ -4853,12 +4854,18 @@ alter table sales add column if not exists discount numeric default 0;
 alter table sales add column if not exists unit_cost numeric;
 alter table restocks add column if not exists on_credit boolean default false;
 alter table restocks add column if not exists due_date text;
--- These match how your existing tables work (the app talks to Supabase with its public key).
-alter table customers disable row level security;
-alter table credit_payments disable row level security;
-alter table supplier_payments disable row level security;
-alter table audit_log disable row level security;
-alter table till_closes disable row level security;
+-- Access: the app talks to Supabase with its public (anon) key, as it does for your other tables.
+-- These policies keep the new tables working whether or not Row Level Security is switched on.
+do $$
+declare t text;
+begin
+  foreach t in array array['customers','credit_payments','supplier_payments','audit_log','till_closes'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "smartbooks_open_access" on public.%I', t);
+    execute format('create policy "smartbooks_open_access" on public.%I for all to anon, authenticated using (true) with check (true)', t);
+    execute format('grant select, insert, update, delete on public.%I to anon, authenticated', t);
+  end loop;
+end $$;
 -- Ask the API to pick up the new tables/columns straight away
 notify pgrst, 'reload schema';`,
 
@@ -4918,10 +4925,32 @@ notify pgrst, 'reload schema';`,
   },
   async recheck(){
     T.info('Checking database…');
-    await SBX.probe(true);
-    if(SBX.allReady()){ T.ok('✓ Upgrade detected — all new features are ready.'); }
+    await SBX.probe(true); await SBX.writeCheck(true);
+    if(SBX.rlsTables.size){ T.warn('Supabase is still blocking saves to: '+[...SBX.rlsTables].join(', ')+'. Run the SQL again and choose either Run option.',8000); }
+    else if(SBX.allReady()){ T.ok('✓ Upgrade detected — all new features are ready, and saving works.'); }
     else T.warn('Some tables are still missing. Run the SQL and try again.');
     App.nav(App.currentPage||'dashboard');
+  },
+
+  // ══════════ "Supabase is blocking saves" (row-level security) ══════════
+  rlsTables:(()=>{ try{ return new Set(JSON.parse(localStorage.getItem('sbx_rls')||'[]')); }catch(e){ return new Set(); } })(),
+  isRls(e){ return !!(e&&(e.rls||/42501|row-level security/i.test(e.message||''))); },
+  markRls(table){ SBX.rlsTables.add(table); try{ localStorage.setItem('sbx_rls',JSON.stringify([...SBX.rlsTables])); }catch(e){} },
+  clearRls(){ SBX.rlsTables.clear(); try{ localStorage.removeItem('sbx_rls'); }catch(e){} },
+  rlsAlert(){
+    if(!SBX.rlsTables.size) return '';
+    const owner=App.cu?.role==='owner';
+    return `<div class="alert a-err"><strong>Supabase is blocking saves</strong> to: ${SBX.esc([...SBX.rlsTables].join(', '))}. ${owner?'Run the upgrade SQL again (it fixes this), then press Re-check.':'Ask the owner to open Settings → Database upgrade.'}
+      ${owner?`<div class="pg-act" style="margin-top:8px"><button class="btn btn-p btn-sm" onclick="SBX.copySQL()">Copy upgrade SQL</button><button class="btn btn-o btn-sm" onclick="SBX.recheck()">Re-check</button></div>`:''}</div>`;
+  },
+  // one harmless test write so a blocked database is noticed before a customer is standing at the till
+  async writeCheck(force){
+    if(SBX.demo||!navigator.onLine||!SBX.has.audit_log) return;
+    if(!force && localStorage.getItem('sbx_wc_ok')) return;
+    try{
+      await SB.insert('audit_log',{id:SB.genId('AU'),action:'system.check',entity:'system',entity_id:'',detail:'{"note":"write access check"}',user_name:App.cu?.name||'',user_id:App.cu?.id||'',role:App.cu?.role||'',created_at:new Date().toISOString()});
+      SBX.clearRls(); localStorage.setItem('sbx_wc_ok','1'); SBX.flushAudit();
+    }catch(e){ /* SB wrapper has already recorded an RLS block */ }
   },
 
   // ══════════ AUDIT LOG (queued locally, flushed when online) ══════════
@@ -4946,6 +4975,7 @@ notify pgrst, 'reload schema';`,
         const done=new Set();
         try{ await SB.insert('audit_log', batch.map(strip)); batch.forEach(r=>done.add(r.id)); }
         catch(e){
+          if(SBX.isRls(e)) throw e; // blocked by the database: keep everything queued, nothing is lost
           for(const r of batch){ try{ await SB.insert('audit_log', strip(r)); done.add(r.id); }catch(e2){ r._t=(r._t||0)+1; if(r._t>=3) done.add(r.id); /* give up on a row the server keeps rejecting */ } }
         }
         const failed=batch.filter(r=>!done.has(r.id));
@@ -4967,7 +4997,7 @@ notify pgrst, 'reload schema';`,
       App.cfg={...App.cfg, groq_key:''};
       try{ const c=JSON.parse(localStorage.getItem('sb_appcfg')||'{}'); c.groq_key=''; localStorage.setItem('sb_appcfg',JSON.stringify(c)); }catch(e){}
     }
-    SBX.probe().then(()=>{ SBX.flushAudit(); if(SBX.has.customers) SBX.customersCached(true).catch(()=>{}); }).catch(()=>{});
+    SBX.probe().then(()=>{ SBX.writeCheck(); SBX.flushAudit(); if(SBX.has.customers) SBX.customersCached(true).catch(()=>{}); }).catch(()=>{});
     window.addEventListener('online',()=>SBX.flushAudit());
   },
 
@@ -4976,6 +5006,7 @@ notify pgrst, 'reload schema';`,
     const u=App.cu; if(!u||u.role==='sales') return;
     await SBX.probe();
     const html=[]; const kpis=[];
+    if(SBX.rlsTables.size) html.push(SBX.rlsAlert());
     if(u.role==='owner' && !SBX.allReady() && navigator.onLine){
       html.push(`<div class="alert a-info">🆕 <strong>Smart Books v6 is ready.</strong> Customer credit tracking, till close, audit log and supplier payables need a one-minute database upgrade. <button class="btn btn-p btn-sm" style="margin-left:8px" onclick="App.nav('settings')">Upgrade now</button></div>`);
     }
@@ -5086,7 +5117,7 @@ Object.assign(P, {
     }
     await SBX.probe();
     P._custs=await SBX.customersCached();
-    P._prods=prods; P._selPM='Cash'; P._bkCust=null; P._bk={lines:[],disc:{t:'none',v:0}};
+    P._prods=prods; P._selPM='Cash'; P._bkCust=null; P._custState=null; P._bk={lines:[],disc:{t:'none',v:0}};
     const cur=SBX.cur();
     M.open('Record New Sale',`
       <div class="fg"><label>Product</label>
@@ -5222,14 +5253,16 @@ Object.assign(P, {
     const panel=SBX.$('creditPanel'); if(!panel||P._selPM!=='Credit') return;
     const name=(SBX.$('scust').value||'').trim();
     const c=(P._custs||[]).find(x=>x.name.toLowerCase()===name.toLowerCase())||null;
-    const wasNew=!!SBX.$('scphone'); const keepPhone=SBX.$('scphone')?SBX.$('scphone').value:'';
-    if(!force && ((c&&P._bkCust&&c.id===P._bkCust.id)||(!c&&!P._bkCust&&wasNew))) return; // nothing changed
+    const state=c?('c:'+c.id):(name?'new':'empty');
+    if(!force && state===P._custState) return; // same situation as before — don't rebuild (keeps the phone box intact)
+    P._custState=state;
+    const keepPhone=SBX.$('scphone')?SBX.$('scphone').value:'';
     P._bkCust=c;
     if(!SBX.has.customers){ panel.innerHTML='⏳ <strong>Credit sale.</strong> Run the database upgrade (Settings) to track who owes you.'; return; }
     if(c){
       panel.innerHTML=`⏳ <strong>Credit sale to ${SBX.esc(c.name)}.</strong>${c.phone?'':' No phone number saved.'}${SBX.n(c.credit_limit)>0?` Credit limit: ${App.fmt(c.credit_limit)}.`:''}`;
     } else {
-      panel.innerHTML=`⏳ <strong>${name?'New credit customer.':'Credit sale — enter the customer’s name above.'}</strong> ${name?'They will be added to your customer list.':''}
+      panel.innerHTML=`⏳ <strong>${name?'New credit customer — they will be added to your customer list.':'Credit sale — enter the customer’s name above.'}</strong>
         <div class="fg" style="margin:8px 0 0"><label>Customer phone <span class="lh">(for payment reminders)</span></label><input type="tel" id="scphone" placeholder="e.g. 0712 345 678" value="${SBX.esc(keepPhone)}"/></div>`;
     }
   },
@@ -6136,7 +6169,7 @@ Object.assign(P, {
   },
   _audRows(){
     const f=P._audF; const cut=f.d?Date.now()-Number(f.d)*864e5:0; const q=f.q.toLowerCase();
-    return (P._aud||[]).filter(a=>(!cut||new Date(a.created_at).getTime()>=cut)&&(!f.a||a.action===f.a)&&(!f.u||a.user_name===f.u)&&(!q||(a.detail+' '+a.action+' '+a.user_name+' '+a.entity).toLowerCase().includes(q)));
+    return (P._aud||[]).filter(a=>a.action!=='system.check'&&(!cut||new Date(a.created_at).getTime()>=cut)&&(!f.a||a.action===f.a)&&(!f.u||a.user_name===f.u)&&(!q||(a.detail+' '+a.action+' '+a.user_name+' '+a.entity).toLowerCase().includes(q)));
   },
   renderAudit(){
     if(!SBX.$('audTbl')) return;
@@ -6193,6 +6226,19 @@ SB.upsert=async function(table,data){
   if(!r.ok) throw new Error(await r.text());
   return true;
 };
+['insert','update','delete','upsert'].forEach(fn=>{
+  const orig=SB[fn];
+  SB[fn]=async function(table){
+    try{ return await orig.apply(this,arguments); }
+    catch(e){
+      if(SBX.isRls(e)){
+        SBX.markRls(table);
+        const m=new Error(`Supabase is blocking saves to “${table}” (a database security rule). Owner: open Settings → Database upgrade and run the SQL again.`); m.rls=true; throw m;
+      }
+      throw e;
+    }
+  };
+});
 Object.assign(SBX, {
   BK_TABLES:['products','sales','restocks','suppliers','transactions','payroll','customers','credit_payments','supplier_payments','till_closes','audit_log'],
   BK_CONFIG:['business','invoice_counter','opening_balance','tax_state'],
@@ -6229,7 +6275,7 @@ Object.assign(SBX, {
     const h=SBX.has, ok=v=>v?'<span style="color:var(--green)">✓ ready</span>':'<span style="color:var(--red)">✗ missing</span>';
     const sel=Object.entries(SBX.EXPORTS).filter(([k])=>!SBX.BK_TABLES.includes(k)||h[k]!==false||['sales','restocks','products','transactions','payroll'].includes(k)).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
     const lb=localStorage.getItem('sbx_last_backup');
-    return `<div class="g2 mt" id="sbxSettings">
+    return `${SBX.rlsAlert()}<div class="g2 mt" id="sbxSettings">
       <div class="card"><div class="card-ttl">💾 Backup &amp; export</div>
         <p class="muted sm mb">${lb?`Last backup: <strong>${App.fmtD(lb)}</strong>.`:'No backup downloaded yet.'} A backup file holds your sales, stock, customers, expenses and settings (not passwords or API keys). Download one weekly and keep it off this device.</p>
         <div class="pg-act" style="margin-bottom:14px"><button class="btn btn-p" onclick="SBX.backupDownload()">Download full backup</button>
