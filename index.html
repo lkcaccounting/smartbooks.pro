@@ -362,6 +362,11 @@ body.sbx-demo{padding-bottom:48px}
 .tw{max-width:100%;-webkit-overflow-scrolling:touch}
 .modal-box{max-width:min(480px,100%)}
 @media(max-width:600px){.main-content{padding:16px 12px}.filter-bar .si{flex:1 1 100%}}
+/* Sidebar: keep the brand, business name and user footer fixed; scroll only the menu (it now has 16 items) */
+.sidebar{overflow:hidden}
+.sb-brand,.sb-biz,.sb-foot{flex-shrink:0}
+.sb-nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+@media(max-height:820px){.sb-nav .ni{padding-top:7px;padding-bottom:7px}}
 
 </style>
 </head>
@@ -4702,7 +4707,7 @@ window.addEventListener('DOMContentLoaded',()=>{App.boot();PWA.init();Offline.in
 
 // ── PROTECT SOURCE CODE ──
 // Disable right-click context menu
-document.addEventListener('contextmenu', e => e.preventDefault());
+// (right-click / long-press menu is no longer blocked: it stopped people copying text on phones)
 
 // Disable F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C, Ctrl+U (view source)
 document.addEventListener('keydown', e => {
@@ -4717,17 +4722,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && ['S','s'].includes(k)) { e.preventDefault(); return false; }
 });
 
-// Detect DevTools open via window size difference (desktop)
-(function detectDevTools(){
-  const threshold = 160;
-  const check = () => {
-    if (window.outerWidth - window.innerWidth > threshold ||
-        window.outerHeight - window.innerHeight > threshold) {
-      document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-family:sans-serif;background:#1b4332;color:#fff;flex-direction:column;gap:16px"><div style="font-size:48px">🔒</div><h2>Access Denied</h2><p>Developer tools are not permitted in this application.</p></div>';
-    }
-  };
-  setInterval(check, 1000);
-})();
+// (the window-size 'developer tools' detector was removed: it wrongly locked out users on phones and laptops)
 
 // ══════════════════════════════════════════════════════
 //  PWA — Install prompt
