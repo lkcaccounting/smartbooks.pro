@@ -4863,8 +4863,12 @@ alter table till_closes disable row level security;
 notify pgrst, 'reload schema';`,
 
   async _head(table, select){
-    try{ const r=await fetch(`${SB._url}/rest/v1/${table}?select=${select}&limit=1`,{headers:SB.headers()}); return r.ok; }
-    catch(e){ return null; }
+    try{
+      const r=await fetch(`${SB._url}/rest/v1/${table}?select=${select}&limit=1`,{headers:SB.headers()});
+      if(r.ok) return true;
+      if(r.status===404||r.status===400) return false; // table or column genuinely missing
+      return null; // 401/403/5xx etc: we can't tell — keep what we knew before
+    }catch(e){ return null; }
   },
   probe(force){
     if(SBX.demo){ Object.keys(SBX.has).forEach(k=>SBX.has[k]=true); return Promise.resolve(SBX.has); }
@@ -4937,15 +4941,19 @@ notify pgrst, 'reload schema';`,
     SBX._flushing=true;
     try{
       let q=SBX._aq();
-      while(q.length){
-        const batch=q.slice(0,50);
-        try{ await SB.insert('audit_log', batch); }
+      while(q.length&&navigator.onLine){
+        const batch=q.slice(0,50), strip=r=>{ const {_t,...x}=r; return x; };
+        const done=new Set();
+        try{ await SB.insert('audit_log', batch.map(strip)); batch.forEach(r=>done.add(r.id)); }
         catch(e){
-          // bulk failed — try singly; drop a row that the server rejects so one bad row cannot block the rest
-          for(const r of batch){ try{ await SB.insert('audit_log', r); }catch(e2){ if(!navigator.onLine) throw e2; } }
+          for(const r of batch){ try{ await SB.insert('audit_log', strip(r)); done.add(r.id); }catch(e2){ r._t=(r._t||0)+1; if(r._t>=3) done.add(r.id); /* give up on a row the server keeps rejecting */ } }
         }
-        const sent=new Set(batch.map(b=>b.id));
-        q=SBX._aq().filter(x=>!sent.has(x.id)); SBX._setAq(q);
+        const failed=batch.filter(r=>!done.has(r.id));
+        const sentIds=new Set(batch.map(r=>r.id));
+        q=SBX._aq().filter(x=>!sentIds.has(x.id)); // anything queued meanwhile
+        SBX._setAq(failed.concat(q));
+        if(failed.length) break; // try again later instead of hammering the server
+        q=SBX._aq();
       }
     }catch(e){ /* offline — keep queue */ }
     SBX._flushing=false;
@@ -4966,9 +4974,6 @@ notify pgrst, 'reload schema';`,
   // ══════════ DASHBOARD WIDGETS ══════════
   async dashExtras(){
     const u=App.cu; if(!u||u.role==='sales') return;
-    const mc=SBX.$('mc'); const host=mc&&mc.querySelector('.pg-hd'); if(!host) return;
-    let box=SBX.$('sbxDash');
-    if(!box){ box=document.createElement('div'); box.id='sbxDash'; host.insertAdjacentElement('afterend',box); }
     await SBX.probe();
     const html=[]; const kpis=[];
     if(u.role==='owner' && !SBX.allReady() && navigator.onLine){
@@ -4991,6 +4996,10 @@ notify pgrst, 'reload schema';`,
       const lb=localStorage.getItem('sbx_last_backup'); const age=lb?SBX.daysAgo(lb):999;
       if(age>7 && navigator.onLine) html.push(`<div class="alert a-warn">💾 ${lb?`Your last backup was ${age} days ago.`:'You have never downloaded a backup.'} <button class="btn btn-o btn-sm" style="margin-left:8px" onclick="SBX.backupDownload()">Download backup</button></div>`);
     }
+    if(App.currentPage!=='dashboard') return; // user moved on while we were loading
+    const mc=SBX.$('mc'); const host=mc&&mc.querySelector('.pg-hd'); if(!host) return;
+    let box=SBX.$('sbxDash');
+    if(!box){ box=document.createElement('div'); box.id='sbxDash'; host.insertAdjacentElement('afterend',box); }
     box.innerHTML=html.join('');
   }
 };
@@ -5007,6 +5016,11 @@ notify pgrst, 'reload schema';`,
   };
   const _logout=App.logout;
   App.logout=function(){ if(App.cu) SBX.audit('logout','user','Signed out',App.cu.id); if(SBX.demo){ location.href=location.pathname; return; } return _logout.apply(this,arguments); };
+  Offline.addToQueue=function(sale,stockUpdate){
+    const queue=this.getQueue();
+    queue.push({sale,stockUpdate,queuedAt:new Date().toISOString(),id:'Q'+Date.now()+'_'+Math.random().toString(36).slice(2,8)});
+    localStorage.setItem(this.QUEUE_KEY,JSON.stringify(queue)); this.updatePendingCount();
+  };
   const _dash=P.dashboard;
   P.dashboard=async function(){ await _dash.apply(P,arguments); try{ await SBX.dashExtras(); }catch(e){} };
 })();
@@ -5233,6 +5247,7 @@ Object.assign(P, {
     const notes=(SBX.$('snotes').value||'').trim();
     const lines=P._bkAlloc(), tot=P._bkTotals();
     if(tot.total<=0) return T.err('The total must be more than zero.');
+    const isNet=e=>/fetch|network|Failed|Load failed/i.test((e&&e.message)||'');
     let cust=null;
     if(pm==='Credit'){
       if(!custName) return T.err('Enter the customer’s name for a credit sale.');
@@ -5253,16 +5268,26 @@ Object.assign(P, {
     }
     const btn=document.querySelector('#mFt .btn-p'); if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
     const reset=()=>{ if(btn){ btn.disabled=false; btn.textContent='Record Sale ✓'; } };
+    const byPid={}; lines.forEach(l=>byPid[l.pid]=(byPid[l.pid]||0)+l.qty);
+    let rows=null, fresh={}, receipt=null;
+    // save on this device, to be sent when the connection is back (same approach as before v6)
+    const queueLocally=(why)=>{
+      rows.forEach(r=>Offline.addToQueue(r,{id:r.product_id,deducted:r.quantity}));
+      Object.keys(byPid).forEach(pid=>{
+        const q=byPid[pid];
+        if(P._prods){ const i=P._prods.findIndex(p=>p.id===pid); if(i>=0) P._prods[i]={...P._prods[i],quantity:Number(P._prods[i].quantity)-q,total_sold:Number(P._prods[i].total_sold||0)+q}; }
+        if(P._stProds){ const i=P._stProds.findIndex(p=>p.id===pid); if(i>=0) P._stProds[i]={...P._stProds[i],quantity:Number(P._stProds[i].quantity)-q}; }
+      });
+      M.close(); T.warn(why); P.sales();
+    };
     try{
       // fresh stock check (another till may have sold the same item)
-      let fresh={};
       if(online){
         (await SB.select('products','active=eq.true')).forEach(p=>fresh[p.id]=p);
-        const need={}; lines.forEach(l=>need[l.pid]=(need[l.pid]||0)+l.qty);
-        for(const pid of Object.keys(need)){
+        for(const pid of Object.keys(byPid)){
           const p=fresh[pid]; const nm=lines.find(l=>l.pid===pid).name;
           if(!p) throw new Error(`${nm} is no longer available.`);
-          if(Number(p.quantity)<need[pid]) { reset(); return T.err(`${nm}: only ${p.quantity} left in stock.`); }
+          if(Number(p.quantity)<byPid[pid]){ reset(); return T.err(`${nm}: only ${p.quantity} left in stock.`); }
         }
       }
       // create the credit customer if needed
@@ -5280,41 +5305,42 @@ Object.assign(P, {
         catch(e){ inv=Date.now().toString(36).toUpperCase().slice(-5); }
       } else inv='OFF-'+Date.now().toString(36).toUpperCase().slice(-5);
       const now=new Date().toISOString();
-      const rows=lines.map(l=>{
+      rows=lines.map(l=>{
         const r={id:SB.genId('S'),invoice_number:inv,product_id:l.pid,product_name:l.name,quantity:l.qty,unit_price:l.price,total:l.net,
           payment_method:pm,customer:custName||'Walk-in',notes,sold_by:App.cu.name,sold_by_id:App.cu.id,created_at:now};
         if(SBX.has.salesCols){ r.customer_id=cust?cust.id:null; r.discount=l.disc; r.unit_cost=l.cost; }
         return r;
       });
-      const receipt=SBX.receiptFrom(rows); P._lastSale=receipt;
-      const byPid={}; lines.forEach(l=>byPid[l.pid]=(byPid[l.pid]||0)+l.qty);
+      receipt=SBX.receiptFrom(rows); P._lastSale=receipt;
 
-      if(!online){
-        rows.forEach(r=>Offline.addToQueue(r,{id:r.product_id,deducted:r.quantity}));
-        Object.keys(byPid).forEach(pid=>{
-          const q=byPid[pid];
-          if(P._prods){ const i=P._prods.findIndex(p=>p.id===pid); if(i>=0) P._prods[i]={...P._prods[i],quantity:Number(P._prods[i].quantity)-q,total_sold:Number(P._prods[i].total_sold||0)+q}; }
-          if(P._stProds){ const i=P._stProds.findIndex(p=>p.id===pid); if(i>=0) P._stProds[i]={...P._stProds[i],quantity:Number(P._stProds[i].quantity)-q}; }
-        });
-        M.close(); T.warn('📡 Offline — sale saved on this device. It will sync when you reconnect.'); P.sales(); return;
-      }
+      if(!online) return queueLocally('📡 Offline — sale saved on this device. It will sync when you reconnect.');
 
-      await SB.insert('sales',rows);
+      try{ await SB.insert('sales',rows); }
+      catch(e){ if(isNet(e)) return queueLocally('Connection issue — sale saved on this device and will sync automatically.'); throw e; }
+
+      // ── From here the sale IS saved. Nothing below may ask the user to "try again" (that would duplicate it). ──
+      const problems=[];
       for(const pid of Object.keys(byPid)){
         const p=fresh[pid], q=byPid[pid], nq=Number(p.quantity)-q;
-        await SB.update('products',`id=eq.${pid}`,{quantity:nq,total_sold:Number(p.total_sold||0)+q});
-        if(nq<=Number(p.low_alert||5)) SBX.notify(`⚠ Low stock: ${p.name} now has only ${nq} units.`,'alert');
+        try{
+          await SB.update('products',`id=eq.${pid}`,{quantity:nq,total_sold:Number(p.total_sold||0)+q});
+          if(nq<=Number(p.low_alert||5)) SBX.notify(`⚠ Low stock: ${p.name} now has only ${nq} units.`,'alert');
+        }catch(e){ problems.push(lines.find(l=>l.pid===pid).name); }
       }
-      SBX.notify(`🛒 ${App.cu.name} sold ${lines.length>1?lines.length+' items':lines[0].qty+'× '+lines[0].name} for ${App.fmt(tot.total)} via ${pm}${cust?' to '+cust.name:''}`,'sale');
-      SBX.audit('sale.create','sale',{invoice:inv,total:tot.total,items:lines.length,method:pm,customer:custName||'Walk-in',discount:tot.disc},rows[0].id);
-      if(tot.disc>0) SBX.audit('sale.discount','sale',{invoice:inv,discount:tot.disc,of:tot.sub},rows[0].id);
-      lines.forEach(l=>{ if(l.list>0 && Math.abs(l.price-l.list)>0.009) SBX.audit('sale.price_override','sale',{invoice:inv,product:l.name,list:l.list,sold:l.price},rows[0].id); });
+      try{
+        SBX.notify(`🛒 ${App.cu.name} sold ${lines.length>1?lines.length+' items':lines[0].qty+'× '+lines[0].name} for ${App.fmt(tot.total)} via ${pm}${cust?' to '+cust.name:''}`,'sale');
+        SBX.audit('sale.create','sale',{invoice:inv,total:tot.total,items:lines.length,method:pm,customer:custName||'Walk-in',discount:tot.disc},rows[0].id);
+        if(tot.disc>0) SBX.audit('sale.discount','sale',{invoice:inv,discount:tot.disc,of:tot.sub},rows[0].id);
+        lines.forEach(l=>{ if(l.list>0 && Math.abs(l.price-l.list)>0.009) SBX.audit('sale.price_override','sale',{invoice:inv,product:l.name,list:l.list,sold:l.price},rows[0].id); });
+      }catch(e){}
       M.close(); T.ok(`Sale recorded — ${App.fmt(tot.total)}`);
+      if(problems.length) T.warn(`The sale is saved, but stock could not be updated for: ${problems.join(', ')}. Please correct the stock count.`,9000);
       setTimeout(()=>P.showReceiptModal(receipt),200);
       P.sales();
     }catch(e){
-      if(/fetch|network|Failed/i.test(e.message||'')){
-        T.warn('Connection issue — please check your internet and try again.');
+      if(isNet(e)){
+        if(rows && (pm!=='Credit'||cust)) return queueLocally('Connection issue — sale saved on this device and will sync automatically.');
+        T.warn('Connection problem — nothing was saved. Check your internet and try again.');
       } else T.err('Error: '+e.message);
       reset();
     }
@@ -5447,18 +5473,25 @@ Object.assign(P, {
   },
 
   // ─── RETURNS ───
-  _retRows(inv){ return (P._sales||[]).filter(x=>Number(x.quantity)<0 && String(x.notes||'').startsWith(`RETURN of #${inv} `)); },
-  returnSale(id){
+  async _invoiceFresh(row){
+    const inv=SBX.invRef(row);
+    let lines=[row], rets=[];
+    if(row.invoice_number){
+      lines=(await SB.select('sales',`invoice_number=eq.${encodeURIComponent(inv)}`)).filter(x=>Number(x.quantity)>0);
+      if(!lines.some(x=>x.id===row.id)) lines=[row];
+    }
+    rets=(await SB.select('sales',`invoice_number=like.${encodeURIComponent('R-'+inv)}*`)).filter(x=>Number(x.quantity)<0&&String(x.notes||'').startsWith(`RETURN of #${inv} `));
+    return {inv,lines,rets};
+  },
+  async returnSale(id){
     if(!SBX.isStaff()) return T.err('Only the owner or a manager can process returns.');
     const row=(P._sales||[]).find(x=>x.id===id); if(!row||Number(row.quantity)<0) return;
-    const inv=SBX.invRef(row);
-    const lines=(P._sales||[]).filter(x=>SBX.invRef(x)===inv && Number(x.quantity)>0);
-    const rets=P._retRows(inv);
-    const ctx={inv,row,lines:lines.map(l=>{ const done=rets.filter(r=>r.product_id===l.product_id).reduce((a,r)=>a-Number(r.quantity),0); return {l,remaining:Number(l.quantity)-done}; })};
+    let f; try{ f=await P._invoiceFresh(row); }catch(e){ return T.err('Could not load the invoice: '+e.message); }
+    const ctx={inv:f.inv,row,rets:f.rets,lines:f.lines.map(l=>{ const done=f.rets.filter(r=>r.product_id===l.product_id).reduce((a,r)=>a-Number(r.quantity),0); return {l,remaining:Number(l.quantity)-done}; })};
     if(!ctx.lines.some(x=>x.remaining>0)) return T.warn('Everything on this invoice has already been returned.');
     P._ret=ctx;
     const credit=row.payment_method==='Credit';
-    M.open(`Return items — invoice #${SBX.esc(inv)}`,`
+    M.open(`Return items — invoice #${ctx.inv}`,`
       <div class="alert a-info sm">Choose how many of each item came back. The refund is recorded as a negative sale, so your reports stay correct.</div>
       ${ctx.lines.map((x,i)=>`<div class="sbx-line"><div style="flex:1;min-width:0"><strong>${SBX.esc(x.l.product_name)}</strong><div class="sm muted">Bought ${x.l.quantity} · returnable ${x.remaining} · ${App.fmt(Number(x.l.total)/Number(x.l.quantity))} each</div></div>
         <input type="number" id="rq_${i}" min="0" max="${x.remaining}" value="0" style="width:80px" ${x.remaining<=0?'disabled':''}/></div>`).join('')}
@@ -5478,7 +5511,7 @@ Object.assign(P, {
     const method=SBX.$('rpm').value, restock=SBX.$('rrestock').checked;
     const btn=document.querySelector('#mFt .btn-p'); if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
     try{
-      const k=new Set(P._retRows(ctx.inv).map(r=>r.invoice_number)).size+1;
+      const k=new Set(ctx.rets.map(r=>r.invoice_number)).size+1;
       const rInv='R-'+ctx.inv+(k>1?'-'+k:''), now=new Date().toISOString();
       const rows=items.map(({x,q})=>{
         const unitNet=Number(x.l.total)/Number(x.l.quantity), unitDisc=SBX.n(x.l.discount)/Number(x.l.quantity);
@@ -5504,16 +5537,16 @@ Object.assign(P, {
   },
 
   // ─── VOID (owner only, with reason + stock restore + audit snapshot) ───
-  delSale(id){
+  async delSale(id){
     if(App.cu.role!=='owner') return T.err('Only the owner can void a sale.');
     const row=(P._sales||[]).find(x=>x.id===id); if(!row) return;
-    const inv=SBX.invRef(row);
-    const rows=(P._sales||[]).filter(x=>SBX.invRef(x)===inv && Number(x.quantity)>0);
-    if(P._retRows(inv).length){
+    let f; try{ f=await P._invoiceFresh(row); }catch(e){ return T.err('Could not load the invoice: '+e.message); }
+    const inv=f.inv, rows=f.lines;
+    if(f.rets.length){
       return M.open('Cannot void this sale',`<div class="alert a-warn">Invoice #${SBX.esc(inv)} already has returns recorded against it, so it can’t be voided. Your accountant can adjust it if needed.</div>`,[{lbl:'OK',cls:'btn-p',fn:'M.close()'}]);
     }
     P._void={id,inv,rows};
-    M.open(`Void invoice #${SBX.esc(inv)}`,`
+    M.open(`Void invoice #${inv}`,`
       <div class="alert a-err sm"><strong>This permanently removes the sale</strong> and is recorded in the audit log.</div>
       ${rows.map(r=>`<div class="fb sm" style="padding:3px 0"><span>${SBX.esc(r.product_name)} × ${r.quantity}</span><span>${App.fmt(r.total)}</span></div>`).join('')}
       <div class="fg" style="margin-top:12px"><label>Reason *</label><input type="text" id="vreason" placeholder="e.g. entered by mistake"/></div>
@@ -5627,6 +5660,7 @@ Object.assign(P, {
     }catch(e){ SBX.$('custTbl').innerHTML=`<div class="empty"><p>Error: ${SBX.esc(e.message)}</p></div>`; }
   },
   renderCust(){
+    if(!SBX.$('custKpis')) return;
     const L=P._ledger||[]; const owing=L.filter(e=>e.balance>0.009);
     const total=SBX.r2(owing.reduce((s,e)=>s+e.balance,0)), overdue=SBX.r2(owing.reduce((s,e)=>s+e.overdue,0));
     SBX.$('custKpis').innerHTML=`
@@ -5657,7 +5691,7 @@ Object.assign(P, {
   custView(key){
     const e=P._led(key); if(!e) return;
     const rows=[...e.entries].reverse();
-    M.open(SBX.esc(e.name),`
+    M.open(e.name,`
       <div class="sbx-kpis" style="margin-bottom:10px">
         <div class="sbx-kpi ${e.balance>0.009?(e.overdue>0?'bad':'warn'):''}"><div class="l">Balance owed</div><div class="v">${App.fmt(e.balance)}</div></div>
         <div class="sbx-kpi"><div class="l">Oldest unpaid</div><div class="v">${e.balance>0.009&&e.open.length?e.oldestAge+' days':'—'}</div></div>
@@ -5699,7 +5733,7 @@ Object.assign(P, {
   custPay(key){
     const e=P._led(key); if(!e) return;
     P._payFor=e;
-    M.open(`Payment from ${SBX.esc(e.name)}`,`
+    M.open(`Payment from ${e.name}`,`
       <div class="alert a-info sm">Balance owed: <strong>${App.fmt(e.balance)}</strong>. Payments clear the oldest invoices first.</div>
       <div class="g2"><div class="fg"><label>Amount received *</label><input type="number" id="cpa" min="0" step="0.01" value="${Math.max(0,e.balance)}"/></div>
         <div class="fg"><label>Method</label><select id="cpm"><option>Cash</option><option>Mpesa</option><option>Pochi</option><option>Bank</option><option>Cheque</option></select></div></div>
@@ -5820,7 +5854,7 @@ Object.assign(P, {
     mc.innerHTML=`<div class="pg-hd"><div><h2>Payables</h2><p>What you owe your suppliers</p></div><div class="pg-act"><button class="btn btn-p" onclick="P.newRestock()">📦 Restock on credit</button></div></div>
       <div id="pbKpis" class="sbx-kpis"></div><div class="card"><div class="tw" id="pbTbl"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div></div>`;
     try{
-      P._payb=await SBX.payablesData();
+      P._payb=await SBX.payablesData(); if(!SBX.$('pbKpis')) return;
       const owing=P._payb.filter(s=>s.balance>0.009);
       const total=SBX.r2(owing.reduce((a,s)=>a+s.balance,0)), over=SBX.r2(owing.reduce((a,s)=>a+s.overdue,0));
       SBX.$('pbKpis').innerHTML=`<div class="sbx-kpi"><div class="l">Total you owe</div><div class="v">${App.fmt(total)}</div><div class="sm muted">${owing.length} supplier${owing.length===1?'':'s'}</div></div>
@@ -5834,14 +5868,14 @@ Object.assign(P, {
   },
   pbView(i){
     const s=P._payb[i]; if(!s) return;
-    M.open(SBX.esc(s.name),`<div class="sbx-kpi" style="margin-bottom:10px"><div class="l">You owe</div><div class="v">${App.fmt(s.balance)}</div></div>
+    M.open(s.name,`<div class="sbx-kpi" style="margin-bottom:10px"><div class="l">You owe</div><div class="v">${App.fmt(s.balance)}</div></div>
       <div class="tw" style="max-height:300px;overflow:auto"><table><thead><tr><th>Date</th><th>Details</th><th>Due</th><th style="text-align:right">Amount</th><th style="text-align:right">Balance</th></tr></thead><tbody>
       ${[...s.entries].reverse().map(e=>`<tr><td>${App.fmtD(e.date)}</td><td>${e.type==='payment'?'💵 ':'📦 '}${SBX.esc(e.desc)}</td><td>${e.due?App.fmtD(e.due):'—'}</td><td style="text-align:right;color:${e.amount<0?'var(--green)':'inherit'}">${e.amount<0?'−':''}${App.fmt(Math.abs(e.amount))}</td><td style="text-align:right">${App.fmt(e.balance)}</td></tr>`).join('')}</tbody></table></div>`,
       [{lbl:'Close',cls:'btn-o',fn:'M.close()'},...(s.balance>0.009?[{lbl:'Pay supplier',cls:'btn-p',fn:`P.pbPay(${i})`}]:[])]);
   },
   pbPay(i){
     const s=P._payb[i]; if(!s) return; P._pbFor=s;
-    M.open(`Pay ${SBX.esc(s.name)}`,`<div class="alert a-info sm">You owe <strong>${App.fmt(s.balance)}</strong>. Payments clear the oldest invoices first.</div>
+    M.open(`Pay ${s.name}`,`<div class="alert a-info sm">You owe <strong>${App.fmt(s.balance)}</strong>. Payments clear the oldest invoices first.</div>
       <div class="g2"><div class="fg"><label>Amount paid *</label><input type="number" id="spa" min="0" step="0.01" value="${s.balance}"/></div>
       <div class="fg"><label>Method</label><select id="spm"><option>Cash</option><option>Mpesa</option><option>Bank</option><option>Cheque</option></select></div></div>
       <div class="fg"><label>Reference <span class="lh">(M-Pesa code, cheque no., supplier invoice/eTIMS no.)</span></label><input type="text" id="spr"/></div>
@@ -5948,6 +5982,8 @@ Object.assign(P, {
     const got=P._tillCounted(); if(got<=0 && !await Confirm.show({title:'Nothing counted',msg:'You have not entered any cash. Close the till with 0 counted?',okLabel:'Close till',okClass:'btn-p',ico:'🏧'})) return;
     P._tillCalc();
     try{
+      const dup=await SB.select('till_closes',`user_id=eq.${t.calc.user.id}&shift_date=eq.${t.date}`);
+      if(dup.length && !await Confirm.show({title:'Already closed',msg:`${t.calc.user.name}’s till for ${t.date} was already closed ${dup.length===1?'once':dup.length+' times'}. Close it again?`,okLabel:'Close again',okClass:'btn-p',ico:'🏧'})) return;
       const c=t.calc, den={}; SBX.DENOMS.forEach(d=>{ const n=parseInt(SBX.$('tcd_'+d)?.value)||0; if(n) den[d]=n; });
       const row={id:SB.genId('TC'),user_id:c.user.id,user_name:c.user.name,closed_by:App.cu.name,shift_date:t.date,opening_float:SBX.n(SBX.$('tcFloat').value),expected_cash:t.exp,counted_cash:t.got,variance:t.var,
         mpesa_total:c.mpesa,card_total:c.card,bank_total:c.bank,credit_total:c.credit,notes:(SBX.$('tcNotes').value||'').trim(),denominations:JSON.stringify(den),created_at:new Date().toISOString()};
@@ -6092,7 +6128,7 @@ Object.assign(P, {
       <div class="card"><div class="tw" id="audTbl"><div class="empty"><div class="spin" style="margin:0 auto"></div></div></div></div>`;
     try{
       await SBX.flushAudit();
-      P._aud=(await SB.select('audit_log','','created_at.desc')).slice(0,1500);
+      P._aud=(await SB.select('audit_log','','created_at.desc')).slice(0,1500); if(!SBX.$('audU')) return;
       const users=[...new Set(P._aud.map(a=>a.user_name).filter(Boolean))].sort();
       SBX.$('audU').innerHTML='<option value="">Everyone</option>'+users.map(u=>`<option>${SBX.esc(u)}</option>`).join('');
       P.renderAudit();
@@ -6103,6 +6139,7 @@ Object.assign(P, {
     return (P._aud||[]).filter(a=>(!cut||new Date(a.created_at).getTime()>=cut)&&(!f.a||a.action===f.a)&&(!f.u||a.user_name===f.u)&&(!q||(a.detail+' '+a.action+' '+a.user_name+' '+a.entity).toLowerCase().includes(q)));
   },
   renderAudit(){
+    if(!SBX.$('audTbl')) return;
     const rows=P._audRows();
     const month=(P._aud||[]).filter(a=>new Date(a.created_at).getTime()>=Date.now()-30*864e5);
     const cnt=k=>month.filter(a=>a.action===k).length;
@@ -6339,9 +6376,10 @@ SBX.Demo = {
 
   // keep demo data away from the real app's saved settings on this browser
   isolateStorage(){
-    const mk=()=>{ const m=new Map(); return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(String(k),String(v));},removeItem:k=>{m.delete(k);},clear:()=>m.clear(),key:i=>[...m.keys()][i]||null,get length(){return m.size;}}; };
-    try{ Object.defineProperty(window,'localStorage',{value:mk(),configurable:true}); }catch(e){}
-    try{ Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true}); }catch(e){}
+    const S=Storage.prototype, g=S.getItem, st=S.setItem, r=S.removeItem, pre='sbxdemo:';
+    S.getItem=function(k){ return g.call(this,pre+k); };
+    S.setItem=function(k,v){ return st.call(this,pre+k,v); };
+    S.removeItem=function(k){ return r.call(this,pre+k); };
   },
 
   seed(){
