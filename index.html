@@ -5016,7 +5016,8 @@ notify pgrst, 'reload schema';`,
       }
     }catch(e){}
     const dl=SBX.nextDeadlines(3);
-    kpis.push(`<div class="sbx-kpi ${dl[0]&&dl[0].days<=3?'bad':dl[0]&&dl[0].days<=7?'warn':''}" onclick="App.nav('tax')" style="cursor:pointer"><div class="l">Next tax deadline</div><div class="v" style="font-size:16px">${SBX.esc(dl[0].label)}</div><div class="sm muted">${dl[0].days<=0?'Due today':dl[0].days+' day'+(dl[0].days===1?'':'s')+' left'} · ${SBX.esc(dl[0].dateLabel)}</div></div>`);
+    if(dl[0]){ const d0=dl[0], od=d0.days<0;
+      kpis.push(`<div class="sbx-kpi ${od||d0.days<=3?'bad':d0.days<=7?'warn':''}" onclick="App.nav('tax')" style="cursor:pointer"><div class="l">${od?'⚠ Tax deadline missed':'Next tax deadline'}</div><div class="v" style="font-size:16px">${SBX.esc(d0.label)}</div><div class="sm muted">${od?(-d0.days)+' day'+(d0.days===-1?'':'s')+' overdue · tap once filed':d0.days===0?'Due today':d0.days+' day'+(d0.days===1?'':'s')+' left'} · ${SBX.esc(d0.dateLabel)}</div></div>`); }
     if(kpis.length) html.push(`<div class="sbx-kpis">${kpis.join('')}</div>`);
     if(u.role==='owner'){
       const lb=localStorage.getItem('sbx_last_backup'); const age=lb?SBX.daysAgo(lb):999;
@@ -6068,10 +6069,15 @@ Object.assign(SBX, {
       if(mo===5) out.push({code:'annual',label:'Annual income tax return',date:new Date(y,5,30),period:`Year ${y-1}`,where:'iTax · individuals and Dec year-end companies'});
     }
     const t0=new Date(); t0.setHours(0,0,0,0);
-    return out.map(o=>({...o,key:o.code+'|'+o.period,days:Math.round((o.date-t0)/864e5),dateLabel:o.date.toLocaleDateString('en-KE',{day:'numeric',month:'short'})})).sort((a,b)=>a.date-b.date);
+    const emp=st.employees!==false;
+    return out.map(o=>({...o,key:o.code+'|'+o.period,days:Math.round((o.date-t0)/864e5),dateLabel:o.date.toLocaleDateString('en-KE',{day:'numeric',month:'short'}),
+      // only taxes we are sure apply to this business are allowed to nag once overdue
+      nag:((o.code==='paye'||o.code==='ahl')&&emp)||((o.code==='vat'||o.code==='tot')&&(reg==='vat'||reg==='tot')),
+      hidden:(o.code==='paye'||o.code==='ahl')&&!emp})).sort((a,b)=>a.date-b.date);
   },
   nextDeadlines(n){
-    const st=SBX.taxLocal(); const all=SBX.deadlines(new Date(),4).filter(d=>d.days>=0&&!st.done[d.key]);
+    const st=SBX.taxLocal();
+    const all=SBX.deadlines(new Date(),4).filter(d=>!d.hidden&&!st.done[d.key]&&(d.days>=0||(d.nag&&d.days>=-30)));
     return all.slice(0,n||3);
   }
 });
@@ -6084,7 +6090,7 @@ Object.assign(P, {
   async _taxRender(st){
     const body=SBX.$('taxBody'); if(!body) return;
     const now=new Date(), reg=st.regime||'unset';
-    const upcoming=SBX.deadlines(now,4).filter(d=>d.days>=-10&&d.days<=75);
+    const upcoming=SBX.deadlines(now,4).filter(d=>!d.hidden&&d.days>=-30&&d.days<=75);
     const prev=new Date(now.getFullYear(),now.getMonth()-1,1);
     let sales=[],txns=[],payroll=[];
     try{ [sales,txns,payroll]=await Promise.all([SB.select('sales','','created_at.desc'),SB.select('transactions','','created_at.desc').catch(()=>[]),SB.select('payroll','','created_at.desc').catch(()=>[])]); }catch(e){}
@@ -6098,6 +6104,8 @@ Object.assign(P, {
     body.innerHTML=`
       <div class="card mb"><div class="card-ttl">How is your business taxed?</div>
         <div class="sbx-chips">${[['vat','VAT-registered'],['tot','Turnover Tax (TOT)'],['unset','Not sure / neither']].map(([k,l])=>`<button class="sbx-chip ${reg===k?'on':''}" onclick="P._taxReg('${k}')">${l}</button>`).join('')}</div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0 8px"><input type="checkbox" style="width:auto" ${st.employees!==false?'checked':''} onchange="P._taxEmp(this.checked)"/> I have employees (PAYE, SHIF, NSSF and Housing Levy apply)</label>
+        <p class="muted sm">Missed deadlines stay on your dashboard until you tick “Filed &amp; paid” — only for taxes that apply to you.</p>
         <p class="muted sm">VAT is for turnover above KSh 5 million a year. TOT (1.5% of gross sales, no expense deductions) is for KSh 1–25 million. Confirm yours on iTax.</p></div>
       <div class="card mb"><div class="card-ttl">Coming up</div><div class="tw"><table><thead><tr><th>Due</th><th>What</th><th>For</th><th>Where</th><th>Status</th></tr></thead><tbody>
         ${upcoming.map(d=>{ const done=!!st.done[d.key]; return `<tr style="${done?'opacity:.55':''}"><td style="white-space:nowrap"><strong>${d.dateLabel}</strong><div class="sm ${d.days<0?'':'muted'}" style="${d.days<0&&!done?'color:var(--red)':''}">${d.days<0?(-d.days)+' day'+(d.days===-1?'':'s')+' ago':d.days===0?'Today':'in '+d.days+' day'+(d.days===1?'':'s')}</div></td>
@@ -6123,6 +6131,7 @@ Object.assign(P, {
       <div class="card mt"><div class="card-ttl">Portals</div><p class="sm"><a href="https://itax.kra.go.ke" target="_blank" rel="noopener">iTax</a> (PAYE, Housing Levy, VAT, TOT, income tax) · <a href="https://www.sha.go.ke" target="_blank" rel="noopener">SHA</a> (SHIF) · <a href="https://www.nssf.go.ke" target="_blank" rel="noopener">NSSF</a></p>
         <p class="muted sm" style="margin-top:6px">These are estimates for planning, not tax advice. Check figures with your accountant before filing.</p></div>`;
   },
+  async _taxEmp(on){ const st=await SBX.taxLoad(); st.employees=!!on; await SBX.taxSave(st); P._taxRender(st); },
   async _taxReg(k){ const st=await SBX.taxLoad(); st.regime=k; await SBX.taxSave(st); P._taxRender(st); },
   async _taxDone(key,on){ const st=await SBX.taxLoad(); if(on) st.done[key]=new Date().toISOString(); else delete st.done[key]; await SBX.taxSave(st); P._taxRender(st); }
 });
@@ -6407,6 +6416,78 @@ Object.assign(P, {
     if(SBX.demo){ const r=mc.querySelector('#sbxSettings'); if(r) r.insertAdjacentHTML('beforebegin','<div class="alert a-info mt">This is a demo — backups and database upgrades are switched off here.</div>'); }
   };
 })();
+
+// ══════════════════════════════════════════════════════
+//  NOTIFICATIONS: mark read, then delete (one, all read, or everything)
+// ══════════════════════════════════════════════════════
+Object.assign(P, {
+  _notifs:[],
+  _notifUnread(n){ return !String(n.read_by||'').split(',').includes(String(App.cu.id)); },
+  _notifBadge(){
+    const un=(P._notifs||[]).filter(P._notifUnread).length;
+    const b=SBX.$('nBdg'); if(b) b.textContent=un; const bell=SBX.$('nBell'); if(bell) bell.style.opacity=un>0?'1':'0.6';
+    Poller._last=un;
+  },
+  async notifications(){
+    try{ P._notifs=await SB.select('notifications','','created_at.desc'); P._notifRender(); }
+    catch(e){ T.err('Error: '+e.message); }
+  },
+  _notifRender(){
+    const L=P._notifs||[], un=L.filter(P._notifUnread).length, rd=L.length-un;
+    const prevScroll=SBX.$('notifList')?SBX.$('notifList').scrollTop:0;
+    const list=L.length?`<div id="notifList" style="max-height:340px;overflow-y:auto">${L.map(n=>{ const u=P._notifUnread(n);
+        return `<div style="display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;${u?'background:var(--green-pale);padding:9px 11px;border-radius:7px;margin-bottom:3px;border-bottom:none':''}">
+          <div style="flex:1;min-width:0"><div>${SBX.esc(n.message)}</div><div class="sm muted">${App.ago(n.created_at)}${u?' · new':''}</div></div>
+          <button class="btn btn-o btn-sm" title="Delete this notification" aria-label="Delete this notification" onclick="P.delNotif('${n.id}')">🗑</button></div>`; }).join('')}</div>`
+      :'<div class="empty"><div class="ei">🔔</div><p>No notifications.</p></div>';
+    const dis=(c)=>c?'':' disabled';
+    M.open('Notifications',`${list}
+      <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="btn btn-o btn-sm" onclick="P.markNotifsRead()"${dis(un)}>Mark all read${un?` (${un})`:''}</button>
+        <button class="btn btn-o btn-sm" onclick="P.delReadNotifs()"${dis(rd)}>🗑 Delete read${rd?` (${rd})`:''}</button>
+        <button class="btn btn-d btn-sm" onclick="P.delAllNotifs()"${dis(L.length)}>Delete all</button>
+      </div>`,[]);
+    const el=SBX.$('notifList'); if(el) el.scrollTop=prevScroll;
+    P._notifBadge();
+  },
+  async markNotifsRead(){
+    try{
+      const uid=String(App.cu.id);
+      for(const n of (P._notifs||[]).filter(P._notifUnread)){
+        const readers=String(n.read_by||'').split(',').filter(Boolean); readers.push(uid);
+        await SB.update('notifications',`id=eq.${n.id}`,{read_by:readers.join(',')}); n.read_by=readers.join(',');
+      }
+      P._notifRender(); T.ok('All marked as read. You can now delete them.');
+    }catch(e){ T.err('Error: '+e.message); }
+  },
+  async _notifDelete(ids){
+    for(let i=0;i<ids.length;i+=40) await SB.delete('notifications',`id=in.(${ids.slice(i,i+40).join(',')})`);
+    const gone=new Set(ids); P._notifs=(P._notifs||[]).filter(n=>!gone.has(n.id));
+  },
+  async delNotif(id){
+    try{ await P._notifDelete([id]); P._notifRender(); }catch(e){ T.err('Error: '+e.message); }
+  },
+  async delReadNotifs(){
+    try{
+      // another owner who has not read a notification yet still needs to see it, so only delete what every owner has read
+      let owners=[App.cu.id]; try{ const u=await SB.select('users','role=eq.owner&active=eq.true'); if(u.length) owners=u.map(x=>String(x.id)); }catch(e){}
+      const ids=(P._notifs||[]).filter(n=>{ const r=String(n.read_by||'').split(','); return owners.every(o=>r.includes(String(o))); }).map(n=>n.id);
+      if(!ids.length) return T.info(owners.length>1?'Nothing to delete yet — other owners haven’t read these.':'No read notifications to delete.');
+      if(!await Confirm.show({title:'Delete read notifications',msg:`Delete ${ids.length} notification${ids.length===1?'':'s'} you have already read? This cannot be undone.`,okLabel:'Delete',ico:'🗑️'})) return;
+      await P._notifDelete(ids); SBX.audit('notifications.clear','notifications',{deleted:ids.length,scope:'read'});
+      P._notifRender(); T.ok(`${ids.length} deleted.`);
+    }catch(e){ T.err('Error: '+e.message); }
+  },
+  async delAllNotifs(){
+    try{
+      const L=P._notifs||[]; if(!L.length) return; const un=L.filter(P._notifUnread).length;
+      if(!await Confirm.show({title:'Delete all notifications',msg:`Delete all ${L.length} notification${L.length===1?'':'s'}${un?`, including ${un} you haven’t read`:''}? This cannot be undone.`,okLabel:'Delete all',ico:'🗑️'})) return;
+      const ids=L.map(n=>n.id); await P._notifDelete(ids); SBX.audit('notifications.clear','notifications',{deleted:ids.length,scope:'all',unread:un});
+      P._notifRender(); T.ok('All notifications deleted.');
+    }catch(e){ T.err('Error: '+e.message); }
+  }
+});
+SBX.AUD['notifications.clear']=['Notifications cleared','bdg-info'];
 
 // ══════════════════════════════════════════════════════
 //  DEMO MODE  (?demo=1) — sample data in memory; nothing touches a real database
