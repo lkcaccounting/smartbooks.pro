@@ -590,6 +590,7 @@ create table if not exists purchase_orders(id text primary key, supplier_id text
   </div>
 </div>
 
+<script src="devgate-config.js"></script>
 <script>
 'use strict';
 
@@ -6638,6 +6639,94 @@ SBX.Demo = {
     const _show=show;
     show=function(id){ _show.apply(this,arguments); pill.classList.toggle('hidden',!['connScreen','loginScreen'].includes(id)); };
   }
+})();
+
+// ══════════════════════════════════════════════════════
+//  DEVELOPER PASSWORD GATE
+//  A device that is not yet set up must first be unlocked with the developer password.
+//  Only a salted, slow (PBKDF2, 600,000 rounds) fingerprint of the password is stored in devgate-config.js —
+//  never the password itself. A device that has been unlocked keeps a proof that cannot be copied out of the public files.
+// ══════════════════════════════════════════════════════
+SBX.Dev = {
+  TOKEN:'sbx_dev_token', LOCK:'sbx_dev_lock', FAILS:'sbx_dev_fails',
+  enforced(){ return !!(window.SBX_DEVGATE&&window.SBX_DEVGATE.verifier); },
+  cfg(){ return window.SBX_DEVGATE||{}; },
+  _b64u(buf){ let s=''; new Uint8Array(buf).forEach(b=>s+=String.fromCharCode(b)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); },
+  _unb64u(s){ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const bin=atob(s); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a; },
+  async _sha(bytes){ return new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)); },
+  // K = PBKDF2(password). The config stores only SHA-256(K); an unlocked device stores K itself.
+  async derive(password){
+    const c=SBX.Dev.cfg(); const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:SBX.Dev._unb64u(c.salt),iterations:c.iter||600000,hash:'SHA-256'},km,256));
+  },
+  async matches(K){ const h=SBX.Dev._b64u(await SBX.Dev._sha(K)); return h===SBX.Dev.cfg().verifier; },
+  async tokenOk(){
+    const t=localStorage.getItem(SBX.Dev.TOKEN); if(!t) return false;
+    try{ return await SBX.Dev.matches(SBX.Dev._unb64u(t)); }catch(e){ return false; }
+  },
+  async tryPassword(password){
+    if(!(window.crypto&&crypto.subtle)) return {ok:false,msg:'This browser blocked a secure feature. Open the site with https:// in Chrome or Edge.'};
+    const K=await SBX.Dev.derive(password);
+    if(!await SBX.Dev.matches(K)) return {ok:false};
+    localStorage.setItem(SBX.Dev.TOKEN,SBX.Dev._b64u(K)); localStorage.removeItem(SBX.Dev.FAILS); localStorage.removeItem(SBX.Dev.LOCK);
+    return {ok:true};
+  },
+  contactUrl(){ const c=SBX.Dev.cfg(); if(c.whatsapp) return 'https://wa.me/'+String(c.whatsapp).replace(/\D/g,'')+'?text='+encodeURIComponent('Hello, I would like help setting up Smart Books.'); return c.website||''; },
+  screen(){
+    ['splash','connScreen','setupScreen','loginScreen','appShell'].forEach(s=>{ const e=document.getElementById(s); if(e) e.classList.add('hidden'); });
+    const old=document.getElementById('devScreen'); if(old) old.remove();
+    const el=document.createElement('div'); el.id='devScreen'; el.className='conn-wrap';
+    const cu=SBX.Dev.contactUrl(), who=SBX.esc(SBX.Dev.cfg().vendor||'LKC Accounting');
+    el.innerHTML=`<div class="conn-card" style="max-width:440px">
+      <div style="text-align:center;margin-bottom:14px"><div class="brand-ico" style="display:inline-flex">🔐</div>
+        <h2 style="margin-top:9px">Developer access</h2>
+        <p class="conn-sub">This device hasn’t been set up yet. Enter the developer password to continue.</p></div>
+      <div id="devMsg"></div>
+      <div class="fg"><label for="devPw">Developer password</label>
+        <div style="display:flex;gap:6px"><input type="password" id="devPw" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"/>
+        <button type="button" class="btn btn-o" id="devShow" onclick="const i=document.getElementById('devPw');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">Show</button></div></div>
+      <button class="btn btn-p btn-full" id="devBtn" onclick="SBX.Dev.submit()">Continue</button>
+      <div style="text-align:center;margin-top:16px;font-size:13px;line-height:2">
+        ${cu?`<a href="${SBX.esc(cu)}" target="_blank" rel="noopener">Need help? Contact ${who}</a><br>`:''}
+        <a href="${SBX.esc(location.pathname)}?demo=1">▶ Try the demo with sample data</a></div></div>`;
+    document.body.appendChild(el);
+    const pw=document.getElementById('devPw'); pw.addEventListener('keydown',e=>{ if(e.key==='Enter') SBX.Dev.submit(); }); pw.focus();
+    SBX.Dev.showLock();
+  },
+  lockLeft(){ const t=parseInt(localStorage.getItem(SBX.Dev.LOCK)||'0'); return Math.max(0,Math.ceil((t-Date.now())/1000)); },
+  showLock(){
+    const left=SBX.Dev.lockLeft(), out=document.getElementById('devMsg'), btn=document.getElementById('devBtn'); if(!out) return;
+    if(left>0){ btn.disabled=true; out.innerHTML=`<div class="alert a-err" style="font-size:13px">Too many wrong attempts. Try again in ${left} second${left===1?'':'s'}.</div>`; clearTimeout(SBX.Dev._lt); SBX.Dev._lt=setTimeout(()=>SBX.Dev.showLock(),1000); }
+    else if(btn&&btn.disabled){ btn.disabled=false; out.innerHTML=''; }
+  },
+  async submit(){
+    if(SBX.Dev.lockLeft()>0) return SBX.Dev.showLock();
+    const pw=document.getElementById('devPw').value, out=document.getElementById('devMsg'), btn=document.getElementById('devBtn');
+    if(!pw){ out.innerHTML='<div class="alert a-err" style="font-size:13px">Enter the developer password.</div>'; return; }
+    btn.disabled=true; btn.textContent='Checking…';
+    const r=await SBX.Dev.tryPassword(pw);
+    if(r.ok){ location.reload(); return; }
+    btn.textContent='Continue';
+    if(r.msg){ out.innerHTML=`<div class="alert a-err" style="font-size:13px">${SBX.esc(r.msg)}</div>`; btn.disabled=false; return; }
+    const n=(parseInt(localStorage.getItem(SBX.Dev.FAILS)||'0')||0)+1; localStorage.setItem(SBX.Dev.FAILS,String(n));
+    document.getElementById('devPw').value='';
+    if(n>=5){ localStorage.setItem(SBX.Dev.LOCK,String(Date.now()+60000)); localStorage.setItem(SBX.Dev.FAILS,'0'); SBX.Dev.showLock(); return; }
+    out.innerHTML=`<div class="alert a-err" style="font-size:13px">Wrong password. ${5-n} attempt${5-n===1?'':'s'} left before a short wait.</div>`; btn.disabled=false;
+  }
+};
+
+(function(){
+  // Disconnecting a device (changing database) takes it back to "not set up", so the developer password is needed again.
+  const _clear=CFG.clear.bind(CFG);
+  CFG.clear=function(){ try{ if(CFG.get()) localStorage.removeItem(SBX.Dev.TOKEN); }catch(e){} return _clear(); }; // only a real disconnect re-locks (a mistyped URL on the connect screen has nothing saved to clear)
+  const _boot=App.boot;
+  App.boot=async function(){
+    const G=SBX.Dev;
+    if(!G.enforced()||(SBX.Demo&&SBX.Demo.isRequested())) return _boot.apply(this,arguments);
+    if(await G.tokenOk()) return _boot.apply(this,arguments);
+    if(CFG.get()&&!G.cfg().strict) return _boot.apply(this,arguments); // devices already connected before the gate existed keep working
+    hideSplash(); G.screen();
+  };
 })();
 
 
