@@ -1,7 +1,7 @@
 // Smart Books — Service Worker
 // Version: bump this string any time you deploy a new index.html
 // so users get the latest version automatically
-const CACHE_NAME = 'smartbooks-v4';
+const CACHE_NAME = 'smartbooks-v5';
 
 // Files to cache for offline use
 const CORE_FILES = [
@@ -52,6 +52,16 @@ self.addEventListener('fetch', event => {
 
   // Only handle GET requests
   if (event.request.method !== 'GET') return;
+
+  // The developer-password settings file must always be fresh, so a password change takes effect everywhere at once.
+  if (url.pathname.endsWith('/devgate-config.js')) {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => { if (response && response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then(c => c.put(event.request, copy)); } return response; })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
 
   // Opening the app (page navigations): try the network first so a new version shows up
   // straight away when online; fall back to the saved copy when offline.
